@@ -13,7 +13,15 @@ export default function FloatingTuLuyenOrb() {
         title="Vào Game Tu Luyện Thủy Mặc Tiên Đồ & Đánh Boss"
         className="group relative flex flex-col items-center select-none"
       >
-        {/* Clean Subtle Golden-Jade Medallion (no square fire image) */}
+        {/* REAL 60-Frame HD Transparent Animated Fire Aura from ParticleFX Studio (ZERO Black Box!) */}
+        <img
+          src="/assets/thuymac/vfx/crimson-hellfire-aura.webp"
+          alt=""
+          aria-hidden="true"
+          className="absolute -inset-6 w-[calc(100%+48px)] h-[calc(100%+48px)] object-contain pointer-events-none"
+        />
+
+        {/* Clean Sitting Cultivator Medallion */}
         <div className="relative w-[62px] h-[62px] sm:w-[68px] sm:h-[68px] rounded-full bg-gradient-to-b from-[#1e3536] via-[#142326] to-[#0f171a] border-2 border-[#d4a548] shadow-[0_6px_22px_rgba(212,165,72,0.45)] flex items-center justify-center overflow-hidden transition-transform duration-200 group-hover:scale-105">
           <img
             src="/assets/thuymac/cultivator_sit.png"

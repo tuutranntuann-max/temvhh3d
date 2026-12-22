@@ -44,6 +44,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   const [screenShake, setScreenShake] = useState(false);
   const [ultimateBanner, setUltimateBanner] = useState(null); // { name, sect, color }
   const [impactFlash, setImpactFlash] = useState(false);
+  const [activeWebpVfx, setActiveWebpVfx] = useState(null); // { src, target: 'boss'|'player', id }
   const [floatingTag, setFloatingTag] = useState(null);
   const bossTurnCountRef = useRef(0);
   const victoryTriggeredRef = useRef(false);
@@ -58,6 +59,14 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
 
   const showFloat = (target, text, color) => {
     setFloatingTag({ target, text, color, id: Date.now() + Math.random() });
+  };
+
+  const triggerWebpVfx = (src, target, durationMs = 1100) => {
+    const id = Date.now() + Math.random();
+    setActiveWebpVfx({ src, target, id });
+    setTimeout(() => {
+      setActiveWebpVfx((prev) => (prev && prev.id === id ? null : prev));
+    }, durationMs);
   };
 
   // ==================== 60FPS CANVAS VFX ENGINE (ALL 6 SECTS + BOSS HELLFIRE) ====================
@@ -547,6 +556,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
       setBattleText(`🔥 ${boss?.name} tung 【Cào Ra Lửa Địa Ngục】!`);
       setBossAnim('claw');
       setTimeout(() => {
+        triggerWebpVfx('/assets/thuymac/vfx/spectral-hellfire-burst.webp', 'player', 1100);
         vfx.slashes.push({ kind: 'claw', x: PLAYER_POS.x + 10, y: PLAYER_POS.y - 10, angle: -0.55, color: '#14b8a6', glow: '#2dd4bf', life: 0.62, maxLife: 0.62 });
         burstParticles(PLAYER_POS.x, PLAYER_POS.y, ['#2dd4bf', '#f97316'], 30);
         finishHit();
@@ -557,6 +567,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
       setTimeout(() => {
         vfx.beams.push({ x1: BOSS_POS.x - 65, y1: BOSS_POS.y + 12, x2: PLAYER_POS.x + 15, y2: PLAYER_POS.y - 10, life: 0.85, maxLife: 0.85 });
         setTimeout(() => {
+          triggerWebpVfx('/assets/thuymac/vfx/spectral-hellfire-burst.webp', 'player', 1150);
           burstParticles(PLAYER_POS.x, PLAYER_POS.y, ['#2dd4bf', '#e0f2fe'], 36);
           finishHit();
         }, 320);
@@ -565,6 +576,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
       setBattleText(`🐺 ${boss?.name} lao thẳng tới tung 【Lao Tới Cắn Xé & Phun Lửa】!`);
       setBossAnim('lunge_bite');
       setTimeout(() => {
+        triggerWebpVfx('/assets/thuymac/vfx/spectral-hellfire-burst.webp', 'player', 1150);
         vfx.jaws.push({ x: PLAYER_POS.x + 10, y: PLAYER_POS.y - 15, life: 0.58, maxLife: 0.58 });
         vfx.rings.push({ x: PLAYER_POS.x, y: PLAYER_POS.y, startR: 20, endR: 145, color: '#06b6d4', width: 8, life: 0.5, maxLife: 0.5 });
         burstParticles(PLAYER_POS.x, PLAYER_POS.y, ['#2dd4bf', '#facc15'], 38);
@@ -611,9 +623,11 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         setTimeout(() => setImpactFlash(false), 180);
       }
       if (move.vfx === 'cloud_slash') {
+        triggerWebpVfx('/assets/thuymac/vfx/anime-crescent-wave-slash.webp', 'boss', 1100);
         vfx.slashes.push({ kind: 'sword', x: BOSS_POS.x, y: BOSS_POS.y, angle: -0.35, radius: 110, color: '#38bdf8', glow: '#e0f2fe', life: 0.55, maxLife: 0.55 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#e0f2fe', '#38bdf8'], 30);
       } else if (move.vfx === 'sword_rain' || move.vfx === 'ice_shards') {
+        triggerWebpVfx('/assets/thuymac/vfx/anime-crescent-wave-slash.webp', 'boss', 1100);
         const col = move.vfx === 'ice_shards' ? '#38bdf8' : '#0ea5e9';
         for (let i = 0; i < 12; i++) {
           setTimeout(() => {
@@ -624,6 +638,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         }
         burstParticles(BOSS_POS.x, BOSS_POS.y, [col, '#ffffff'], 34);
       } else if (move.vfx === 'giant_cloud_sword') {
+        triggerWebpVfx('/assets/thuymac/vfx/anime-crescent-wave-slash.webp', 'boss', 1200);
         vfx.sprites.push({ key: 'lac_van', x: BOSS_POS.x, y: BOSS_POS.y - 10, size: 320, startScale: 0.75, endScale: 1.22, drop: true, life: 1.05, maxLife: 1.05 });
         vfx.rings.push({ x: BOSS_POS.x, y: BOSS_POS.y + 40, startR: 25, endR: 185, color: '#38bdf8', width: 9, life: 0.65, maxLife: 0.65 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#e0f2fe', '#38bdf8', '#fde047'], 48);
@@ -639,10 +654,11 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         vfx.sprites.push({ key: 'bach_thao', x: BOSS_POS.x, y: BOSS_POS.y, size: 330, startScale: 0.4, endScale: 1.25, rotSpeed: 1.4, life: 1.05, maxLife: 1.05 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#10b981', '#a855f7', '#fde047'], 45);
       } else if (move.vfx === 'black_fire' || move.vfx === 'blood_clones') {
-        vfx.sprites.push({ key: 'do_the', x: BOSS_POS.x, y: BOSS_POS.y, size: 245, startScale: 0.5, endScale: 1.12, rotSpeed: 1.2, life: 0.85, maxLife: 0.85 });
+        triggerWebpVfx('/assets/thuymac/vfx/crimson-hellfire-aura.webp', 'boss', 1150);
         vfx.slashes.push({ kind: 'sword', x: BOSS_POS.x, y: BOSS_POS.y, angle: 0.45, radius: 115, color: '#dc2626', glow: '#000000', life: 0.55, maxLife: 0.55 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#dc2626', '#111827', '#f97316'], 42);
       } else if (move.vfx === 'hell_lotus_domain') {
+        triggerWebpVfx('/assets/thuymac/vfx/crimson-hellfire-aura.webp', 'boss', 1350);
         vfx.sprites.push({ key: 'do_the', x: BOSS_POS.x, y: BOSS_POS.y + 10, size: 350, startScale: 0.45, endScale: 1.3, rotSpeed: 1.8, life: 1.1, maxLife: 1.1 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#dc2626', '#f97316', '#fde047'], 52);
       } else if (move.vfx === 'sonic_wave' || move.vfx === 'illusion_spiral') {
@@ -900,6 +916,21 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
             <span>{playerHp} / {playerMaxHp}</span>
           </div>
         </div>
+
+        {/* HD 30FPS ANIMATED TRANSPARENT WEBP VFX OVERLAY (FROM PARTICLEFX STUDIO) */}
+        {activeWebpVfx && (
+          <img
+            key={activeWebpVfx.id}
+            src={activeWebpVfx.src}
+            alt=""
+            aria-hidden="true"
+            className={`absolute z-35 pointer-events-none object-contain ${
+              activeWebpVfx.target === 'boss'
+                ? 'right-[3%] sm:right-[7%] top-[4%] w-[44%] max-w-[360px]'
+                : 'left-[2%] sm:left-[7%] bottom-[2%] w-[42%] max-w-[340px]'
+            }`}
+          />
+        )}
 
         {/* 60FPS VFX CANVAS */}
         <canvas ref={canvasRef} width={W} height={H} className="absolute inset-0 w-full h-full pointer-events-none z-30" />
