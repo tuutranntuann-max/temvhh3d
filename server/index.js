@@ -4052,10 +4052,16 @@ app.post('/api/game/thuymac/sect/join', requireAuth, (req, res) => {
   const sect = THUY_MAC_SECTS.find((s) => s.id === sectId);
   if (!sect) return res.status(404).json({ error: 'Không tìm thấy tông môn này!' });
   const tm = ensureThuyMacState(req.user);
+  if (tm.sectId) {
+    const existing = THUY_MAC_SECTS.find((s) => s.id === tm.sectId);
+    return res.status(400).json({
+      error: `Đạo hữu đã bái nhập 【${existing?.name || tm.sectId}】 rồi! Cơ chế bái tông chỉ áp dụng duy nhất 1 lần cho tài khoản mới.`
+    });
+  }
   tm.sectId = sect.id;
   appendThuyMacLog(req.user, 'milestone', `Bái nhập 【${sect.name}】 (${sect.tag} • ${sect.alignment}), lĩnh hội ${sect.manualName}!`);
   saveDb();
-  res.json({ user: sanitizeUser(req.user), sect, message: `Chúc mừng đạo hữu đã bái nhập ${sect.name}!` });
+  res.json({ user: sanitizeUser(req.user), sect, message: `Chúc mừng đạo hữu đã bái nhập ${sect.name}! (Tông môn gắn bó trọn đời)` });
 });
 
 app.post('/api/game/thuymac/path', requireAuth, (req, res) => {

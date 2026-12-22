@@ -361,7 +361,7 @@ export default function TuLuyenPage() {
                   Chọn Tông Môn Khởi Đầu Tiên Lộ
                 </h1>
                 <p className="text-xs sm:text-sm text-[#4a637d] max-w-2xl mx-auto">
-                  Trước khi bước vào Thủy Mặc Tiên Đồ, đạo hữu hãy chọn 1 trong <strong>Lục Đại Tông Môn</strong> để lĩnh hội Tâm Pháp và bộ 4 Tuyệt Kỹ Trấn Tông riêng biệt!
+                  Tài khoản mới chỉ được <strong>bái nhập Tông Môn duy nhất 1 lần</strong>. Hãy chọn kỹ 1 trong <strong>Lục Đại Tông Môn</strong> để lĩnh hội Tâm Pháp và bộ 4 Tuyệt Kỹ Trấn Tông gắn bó trọn đời!
                 </p>
               </div>
 
@@ -817,14 +817,20 @@ export default function TuLuyenPage() {
                           </div>
                           <button
                             onClick={() => callGameApi('/api/game/thuymac/sect/join', { sectId: sect.id })}
-                            disabled={busy || joined}
-                            className={`mt-4 w-full py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            disabled={busy || Boolean(tm.sectId)}
+                            className={`mt-4 w-full py-2.5 rounded-xl text-xs font-bold transition ${
                               joined
                                 ? 'bg-[#1a4d4c]/15 text-[#1a4d4c] cursor-default'
-                                : 'bg-[#1f3a52] hover:bg-[#162b3d] text-[#faf7f0]'
+                                : tm.sectId
+                                ? 'bg-[#e4dfd0] text-[#7c888f] cursor-not-allowed'
+                                : 'bg-[#1f3a52] hover:bg-[#162b3d] text-[#faf7f0] cursor-pointer'
                             }`}
                           >
-                            {joined ? '✓ Đang Là Đệ Tử Môn Phái Này' : `→ Bái Nhập Tiên Môn (${sect.name})`}
+                            {joined
+                              ? '✓ Môn Phái Đã Bái Nhập (Cố Định)'
+                              : tm.sectId
+                              ? '🔒 Chỉ Được Bái Tông 1 Lần Khi Tạo TK Mới'
+                              : `→ Bái Nhập Tiên Môn (${sect.name})`}
                           </button>
                         </div>
                       );
