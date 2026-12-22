@@ -35,6 +35,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   const [playerHp, setPlayerHp] = useState(playerMaxHp);
   const [playerMp, setPlayerMp] = useState(100);
   const [bossHp, setBossHp] = useState(bossMaxHp);
+  const [moveCooldowns, setMoveCooldowns] = useState({}); // { [moveId]: turnsLeft }
   const [turn, setTurn] = useState('player');
   const [battleText, setBattleText] = useState(
     `【${boss?.name || 'Ma Lang Hỏa Thần'}】 xuất hiện! Tâm pháp 【${activeSect.mindMethod}】 đã kích hoạt — Chọn chiêu thức môn phái!`
@@ -501,6 +502,19 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
     }
   };
 
+  const tickCooldowns = (justUsedMoveId = null, justUsedCooldown = 0) => {
+    setMoveCooldowns((prev) => {
+      const next = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (v > 1) next[k] = v - 1;
+      }
+      if (justUsedMoveId && justUsedCooldown > 0) {
+        next[justUsedMoveId] = justUsedCooldown;
+      }
+      return next;
+    });
+  };
+
   // ==================== BOSS TURN AI ====================
   const runBossTurn = (currentPlayerHp, moveEffects = {}) => {
     setTurn('boss');
@@ -589,7 +603,9 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   const handleSectMove = (move) => {
     if (turn !== 'player') return;
     if (move.mpCost > playerMp) return;
+    if ((moveCooldowns[move.id] || 0) > 0) return;
 
+    tickCooldowns(move.id, move.cooldown || 0);
     setTurn('animating');
     if (move.mpCost > 0) setPlayerMp((m) => Math.max(0, m - move.mpCost));
     if (move.mpGain) setPlayerMp((m) => Math.min(100, m + move.mpGain));
@@ -727,6 +743,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
     setPlayerHp(playerMaxHp);
     setPlayerMp(100);
     setBossHp(bossMaxHp);
+    setMoveCooldowns({});
     setTurn('player');
     setPlayerAnim('idle');
     setBossAnim('idle');
@@ -955,20 +972,24 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {activeSect.moves.map((mv) => {
             const noMp = mv.mpCost > playerMp;
+            const cdLeft = moveCooldowns[mv.id] || 0;
+            const onCd = cdLeft > 0;
             return (
               <button
                 key={mv.id}
                 onClick={() => handleSectMove(mv)}
-                disabled={turn !== 'player' || noMp}
-                className={`p-3 rounded-2xl text-[#faf7f0] text-left border-2 shadow transition cursor-pointer disabled:opacity-45 ${mv.bg}`}
+                disabled={turn !== 'player' || noMp || onCd}
+                className={`relative p-3 rounded-2xl text-[#faf7f0] text-left border-2 shadow transition cursor-pointer disabled:opacity-50 ${mv.bg}`}
               >
                 <div className="flex items-center justify-between gap-2 font-bold text-xs sm:text-sm">
                   <span className="flex items-center gap-1.5 truncate">
                     {mv.mpCost >= 38 ? <Sparkles className="w-4 h-4 text-yellow-300 shrink-0" /> : <Swords className="w-4 h-4 text-white/90 shrink-0" />}
                     <span className="truncate">{mv.name}</span>
                   </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/30 shrink-0">
-                    {mv.mpCost > 0 ? `${mv.mpCost} MP` : mv.mpGain ? `+${mv.mpGain} MP` : '0 MP'}
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/35 shrink-0">
+                    {onCd
+                      ? `⏳ Hồi: ${cdLeft} lượt`
+                      : `${mv.mpCost > 0 ? `${mv.mpCost} MP` : mv.mpGain ? `+${mv.mpGain} MP` : '0 MP'}${mv.cooldown ? ` • CD ${mv.cooldown}L` : ''}`}
                   </span>
                 </div>
                 <div className="text-[11px] text-white/85 mt-1 line-clamp-2">{mv.desc}</div>
