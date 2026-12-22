@@ -3178,6 +3178,16 @@ app.get('/api/movies/:id/episodes/:episodeId', optionalAuth, (req, res) => {
 });
 
 // ==================== 2D TU TIÊN GAME ====================
+function getGameMaintenance(db) {
+  if (!db.gameMaintenance || typeof db.gameMaintenance !== 'object') {
+    db.gameMaintenance = {
+      enabled: false,
+      message: 'Hệ thống Tu Luyện đang bảo trì nâng cấp đại cảnh giới, vui lòng quay lại sau!'
+    };
+  }
+  return db.gameMaintenance;
+}
+
 app.get('/api/game/config', (_req, res) => {
   const db = loadDb();
   const leaderboard = [...db.users]
@@ -3202,6 +3212,7 @@ app.get('/api/game/config', (_req, res) => {
     techniques: THUY_MAC_TECHNIQUES,
     talents: THUY_MAC_TALENTS,
     sects: THUY_MAC_SECTS,
+    gameMaintenance: getGameMaintenance(db),
     leaderboard
   });
 });
@@ -3210,7 +3221,47 @@ app.use('/api/game', (req, res, next) => {
   if (req.method === 'OPTIONS' || (req.method === 'GET' && req.path === '/config')) {
     return next();
   }
-  return requireAdmin(req, res, next);
+  const db = loadDb();
+  const maint = getGameMaintenance(db);
+  if (!maint.enabled) {
+    return next();
+  }
+  // When maintenance is enabled, only Admin accounts may access /api/game/*
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  const payload = token ? verifyToken(token) : null;
+  const user = payload ? db.users.find((u) => u.id === payload.userId) : null;
+  if (user && user.role === 'admin') {
+    return next();
+  }
+  return res.status(503).json({
+    error: maint.message || 'Hệ thống Tu Luyện đang bảo trì, vui lòng quay lại sau!',
+    maintenance: true
+  });
+});
+
+app.get('/api/admin/game/maintenance', requireAdmin, (_req, res) => {
+  const db = loadDb();
+  res.json({ gameMaintenance: getGameMaintenance(db) });
+});
+
+app.put('/api/admin/game/maintenance', requireAdmin, (req, res) => {
+  const db = loadDb();
+  const maint = getGameMaintenance(db);
+  if (typeof req.body?.enabled === 'boolean') {
+    maint.enabled = req.body.enabled;
+  }
+  if (typeof req.body?.message === 'string' && req.body.message.trim()) {
+    maint.message = req.body.message.trim().slice(0, 300);
+  }
+  maint.updatedAt = new Date().toISOString();
+  saveDb();
+  res.json({
+    gameMaintenance: maint,
+    message: maint.enabled
+      ? 'Đã BẬT chế độ bảo trì Game Tu Luyện (chỉ Admin mới vào được)!'
+      : 'Đã MỞ LẠI Game Tu Luyện cho toàn bộ đạo hữu!'
+  });
 });
 
 app.post('/api/game/wisdom-trial/start', requireAuth, (req, res) => {

@@ -326,6 +326,52 @@ export default function TuLuyenPage() {
 
       {/* ==================== MAIN SCENE STAGE ==================== */}
       <div className="relative flex-1 flex flex-col">
+        {/* Maintenance Banner for Admin when Maintenance Mode is ON */}
+        {gameConfig?.gameMaintenance?.enabled && user?.role === 'admin' && (
+          <div className="relative z-20 mx-4 sm:mx-6 mt-3 px-4 py-2.5 rounded-xl bg-amber-950/90 border border-amber-400/70 text-amber-100 text-xs font-bold flex items-center justify-between gap-2">
+            <span>🔧 Chế độ BẢO TRÌ GAME đang BẬT — Người chơi thường đang bị chặn, riêng Admin vẫn vào kiểm thử bình thường.</span>
+          </div>
+        )}
+
+        {/* Maintenance Lock Screen for Regular Players */}
+        {gameConfig?.gameMaintenance?.enabled && user?.role !== 'admin' ? (
+          <div className="relative flex-1 flex items-center justify-center p-6 sm:p-12">
+            <img
+              src="/assets/thuymac/son_phong_bg.jpg"
+              alt="Bảo trì"
+              className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
+            />
+            <div className="relative z-10 max-w-lg w-full rounded-3xl bg-[#faf7f0]/95 backdrop-blur-md border-2 border-[#a63d2d] p-8 text-center shadow-2xl space-y-4">
+              <div className="w-16 h-16 mx-auto rounded-2xl bg-[#a63d2d] text-[#faf7f0] flex items-center justify-center text-3xl shadow-lg">
+                🔧
+              </div>
+              <h2
+                className="text-3xl sm:text-4xl font-bold text-[#1f2e3a]"
+                style={{ fontFamily: "'Charm', cursive" }}
+              >
+                Tu Luyện Đang Bảo Trì
+              </h2>
+              <p className="text-sm text-[#4a637d] leading-relaxed">
+                {gameConfig.gameMaintenance.message || 'Hệ thống Tu Luyện đang bảo trì nâng cấp đại cảnh giới, vui lòng quay lại sau!'}
+              </p>
+              <div className="pt-2 flex flex-wrap justify-center gap-3">
+                <Link
+                  to="/stories"
+                  className="px-5 py-2.5 rounded-xl bg-[#1a4d4c] hover:bg-[#133b3a] text-[#faf7f0] text-xs font-bold shadow"
+                >
+                  📖 Đọc Truyện Trong Lúc Chờ
+                </Link>
+                <Link
+                  to="/movies"
+                  className="px-5 py-2.5 rounded-xl bg-[#eae5d8] hover:bg-[#ded7c5] text-[#1f2e3a] text-xs font-bold"
+                >
+                  🎬 Xem Phim 3D
+                </Link>
+              </div>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Login Banner if guest */}
         {!user && (
           <div className="relative z-20 mx-4 sm:mx-6 mt-4 p-4 rounded-2xl bg-[#faf7f0]/95 border border-[#c4933b] flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
@@ -1414,6 +1460,8 @@ export default function TuLuyenPage() {
           })}
           </div>
         </div>
+        </>
+        )}
       </div>
 
       {/* ==================== TIÊN BẢNG & NHIỆM VỤ MODAL ==================== */}

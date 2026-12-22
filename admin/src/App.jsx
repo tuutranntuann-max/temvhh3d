@@ -41,6 +41,8 @@ export default function App() {
   const [toast, setToast] = useState(null);
 
   const [stats, setStats] = useState(null);
+  const [gameMaint, setGameMaint] = useState({ enabled: false, message: 'Hệ thống Tu Luyện đang bảo trì nâng cấp đại cảnh giới, vui lòng quay lại sau!' });
+  const [savingMaint, setSavingMaint] = useState(false);
   const [stories, setStories] = useState([]);
   const [movies, setMovies] = useState([]);
   const [users, setUsers] = useState([]);
@@ -173,6 +175,9 @@ export default function App() {
       setMovies(mRes.movies || []);
       setUsers(uRes.users || []);
       setRealms(gRes.realms || []);
+      if (gRes.gameMaintenance) {
+        setGameMaint(gRes.gameMaintenance);
+      }
       setPaymentSettingsError('');
       try {
         const pRes = await adminFetch('/api/admin/payment-settings');
@@ -870,6 +875,66 @@ export default function App() {
             <div>
               <h1 className="text-2xl font-extrabold text-white">Bảng Điều Khiển Thiên Đạo</h1>
               <p className="text-xs text-slate-400">Số liệu thời gian thực đồng bộ trực tiếp với Web & App người dùng</p>
+            </div>
+
+            {/* BẬT / TẮT BẢO TRÌ GAME TU LUYỆN */}
+            <div
+              className={`p-5 rounded-2xl border flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+                gameMaint.enabled
+                  ? 'bg-rose-950/40 border-rose-500/60'
+                  : 'bg-emerald-950/35 border-emerald-500/50'
+              }`}
+            >
+              <div className="space-y-1.5 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-extrabold text-white">
+                    🎮 Trạng Thái Game Tu Luyện (Thủy Mặc Tiên Đồ)
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      gameMaint.enabled
+                        ? 'bg-rose-500/25 text-rose-300 border border-rose-400/50'
+                        : 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/50'
+                    }`}
+                  >
+                    {gameMaint.enabled ? '🔴 ĐANG BẢO TRÌ (Chỉ Admin vào được)' : '🟢 ĐANG MỞ CHO MỌI NGƯỜI'}
+                  </span>
+                </div>
+                <input
+                  value={gameMaint.message || ''}
+                  onChange={(e) => setGameMaint((prev) => ({ ...prev, message: e.target.value }))}
+                  placeholder="Nội dung thông báo khi bảo trì game..."
+                  className="w-full max-w-2xl px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  disabled={savingMaint}
+                  onClick={async () => {
+                    setSavingMaint(true);
+                    try {
+                      const nextEnabled = !gameMaint.enabled;
+                      const res = await adminFetch('/api/admin/game/maintenance', {
+                        method: 'PUT',
+                        body: JSON.stringify({ enabled: nextEnabled, message: gameMaint.message })
+                      });
+                      setGameMaint(res.gameMaintenance);
+                      notify(res.message);
+                    } catch (err) {
+                      notify(err.message, true);
+                    } finally {
+                      setSavingMaint(false);
+                    }
+                  }}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg transition cursor-pointer disabled:opacity-50 ${
+                    gameMaint.enabled
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      : 'bg-rose-600 hover:bg-rose-500 text-white'
+                  }`}
+                >
+                  {gameMaint.enabled ? '🟢 Mở Lại Tu Luyện Cho Mọi Người' : '🔧 Bật Bảo Trì Game Tu Luyện'}
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
