@@ -1,742 +1,633 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Swords, Shield, Zap, Wind, Sparkles, RotateCcw, ArrowLeft, Bot } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Swords, Sparkles, Zap, Shield, ArrowLeft, RotateCcw, Flame } from 'lucide-react';
 
 const W = 960;
-const H = 540;
+const H = 500;
+
+// Coordinates of Player (bottom-left) and Boss (top-right) in logical 960x500 canvas space
+const PLAYER_POS = { x: 245, y: 345 };
+const BOSS_POS = { x: 715, y: 185 };
 
 export default function ThuyMacBossArena({
   boss,
   user,
-  skinImage,
   onVictory,
   onExit
 }) {
   const canvasRef = useRef(null);
-  const stateRef = useRef(null);
-  const keysRef = useRef({});
-  const pointerMoveRef = useRef(null);
-  const victoryFiredRef = useRef(false);
-
-  const [hud, setHud] = useState({
-    bossHp: boss?.maxHp || 2000,
-    bossMaxHp: boss?.maxHp || 2000,
-    playerHp: 100,
-    playerMaxHp: 100,
-    mp: 100,
-    phase: 1,
-    status: 'playing', // 'playing' | 'victory' | 'defeat'
-    cd1: 0,
-    cd2: 0,
-    cd3: 0,
-    cd4: 0
+  const vfxRef = useRef({
+    particles: [],
+    slashes: [],
+    beams: [],
+    jaws: [],
+    bolts: [],
+    rings: [],
+    swords: [],
+    time: 0
   });
-  const [autoBattle, setAutoBattle] = useState(false);
-  const autoBattleRef = useRef(false);
 
-  useEffect(() => {
-    autoBattleRef.current = autoBattle;
-  }, [autoBattle]);
+  const combatPower = Math.max(140, Number(user?.combatPower) || 160);
+  const canCot = user?.thuyMac?.stats?.canCot || 12;
+  const playerMaxHp = Math.max(240, 180 + canCot * 14);
+  const bossMaxHp = Math.max(1800, Number(boss?.maxHp) || 1800);
 
-  const initState = () => {
-    victoryFiredRef.current = false;
-    const combatPower = Math.max(120, Number(user?.combatPower) || 150);
-    const canCot = user?.thuyMac?.stats?.canCot || 12;
-    const playerMaxHp = Math.max(180, 140 + canCot * 12);
-    const bossMaxHp = Math.max(1800, (boss?.maxHp || 2000) * 2);
+  const [playerHp, setPlayerHp] = useState(playerMaxHp);
+  const [playerMp, setPlayerMp] = useState(100);
+  const [bossHp, setBossHp] = useState(bossMaxHp);
+  const [guarding, setGuarding] = useState(false);
 
-    stateRef.current = {
-      time: 0,
-      shake: 0,
-      status: 'playing',
-      combatPower,
-      player: {
-        x: W * 0.65,
-        y: H * 0.52,
-        r: 16,
-        hp: playerMaxHp,
-        maxHp: playerMaxHp,
-        mp: 100,
-        maxMp: 100,
-        speed: 245,
-        invuln: 0,
-        dashTimer: 0,
-        dashVx: 0,
-        dashVy: 0,
-        fireCd: 0,
-        afterimages: []
-      },
-      boss: {
-        x: W * 0.22,
-        y: H * 0.54,
-        r: 44,
-        hp: bossMaxHp,
-        maxHp: bossMaxHp,
-        vx: 0,
-        vy: 0,
-        hitFlash: 0,
-        attackTimer: 1.4,
-        patternIdx: 0,
-        telegraph: null, // { x1, y1, x2, y2, timer, maxTimer }
-        dashTimer: 0,
-        dashVx: 0,
-        dashVy: 0
-      },
-      cooldowns: { s1: 0, s2: 0, s3: 0, s4: 0 },
-      playerShots: [],
-      bossOrbs: [],
-      fx: [],
-      floats: []
-    };
+  // 'player' | 'animating' | 'boss' | 'victory' | 'defeat'
+  const [turn, setTurn] = useState('player');
+  const [battleText, setBattleText] = useState(
+    `【${boss?.name || 'Ma Lang Hỏa Thần'}】 xuất hiện giữa biển sương! Lửa Địa Ngục bừng cháy — Hãy chọn chiêu thức!`
+  );
+  const [playerAnim, setPlayerAnim] = useState('idle'); // 'idle' | 'lunge' | 'hit' | 'heal'
+  const [bossAnim, setBossAnim] = useState('idle'); // 'idle' | 'lunge_bite' | 'breath' | 'claw' | 'hit'
+  const [screenShake, setScreenShake] = useState(false);
+  const [floatingTag, setFloatingTag] = useState(null); // { target: 'boss'|'player', text, color, id }
+  const bossTurnCountRef = useRef(0);
+  const victoryTriggeredRef = useRef(false);
 
-    setHud({
-      bossHp: bossMaxHp,
-      bossMaxHp,
-      playerHp: playerMaxHp,
-      playerMaxHp,
-      mp: 100,
-      phase: 1,
-      status: 'playing',
-      cd1: 0,
-      cd2: 0,
-      cd3: 0,
-      cd4: 0
-    });
+  const bossImage = boss?.image || '/assets/thuymac/boss_ma_lang.png';
+  const playerImage = '/assets/thuymac/cultivator_stand.png';
+
+  const triggerShake = (ms = 340) => {
+    setScreenShake(true);
+    setTimeout(() => setScreenShake(false), ms);
   };
 
-  // Trigger Skills
-  const castSkill = (slot) => {
-    const st = stateRef.current;
-    if (!st || st.status !== 'playing') return;
-    const { player, boss: b, cooldowns } = st;
-    const angle = Math.atan2(b.y - player.y, b.x - player.x);
-
-    if (slot === 'basic') {
-      if (player.fireCd > 0) return;
-      player.fireCd = 0.24;
-      st.playerShots.push({
-        x: player.x,
-        y: player.y,
-        vx: Math.cos(angle) * 560,
-        vy: Math.sin(angle) * 560,
-        dmg: Math.round(st.combatPower * (0.42 + Math.random() * 0.12)),
-        color: '#1a8b7d',
-        len: 20,
-        life: 1.8
-      });
-      return;
-    }
-
-    if (slot === 1 && cooldowns.s1 <= 0 && player.mp >= 15) {
-      cooldowns.s1 = 3.0;
-      player.mp -= 15;
-      for (let i = -2; i <= 2; i++) {
-        const a = angle + i * 0.16;
-        st.playerShots.push({
-          x: player.x,
-          y: player.y,
-          vx: Math.cos(a) * 580,
-          vy: Math.sin(a) * 580,
-          dmg: Math.round(st.combatPower * 0.52),
-          color: '#c4933b',
-          len: 24,
-          life: 1.7
-        });
-      }
-      st.fx.push({ type: 'ring', x: player.x, y: player.y, r: 10, maxR: 65, color: '#c4933b', life: 0.35, maxLife: 0.35 });
-    } else if (slot === 2 && cooldowns.s2 <= 0) {
-      cooldowns.s2 = 2.4;
-      let dx = 0;
-      let dy = 0;
-      if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) dy -= 1;
-      if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) dy += 1;
-      if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) dx -= 1;
-      if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) dx += 1;
-      if (dx === 0 && dy === 0) {
-        // Dodge perpendicular to boss
-        dx = -Math.sin(angle);
-        dy = Math.cos(angle);
-      }
-      const len = Math.hypot(dx, dy) || 1;
-      player.dashVx = (dx / len) * 680;
-      player.dashVy = (dy / len) * 680;
-      player.dashTimer = 0.22;
-      player.invuln = 0.38;
-      st.fx.push({ type: 'ring', x: player.x, y: player.y, r: 8, maxR: 48, color: '#38bdf8', life: 0.3, maxLife: 0.3 });
-    } else if (slot === 3 && cooldowns.s3 <= 0 && player.mp >= 25) {
-      cooldowns.s3 = 5.5;
-      player.mp -= 25;
-      const dmg = Math.round(st.combatPower * 1.85);
-      b.hp = Math.max(0, b.hp - dmg);
-      b.hitFlash = 0.22;
-      st.shake = 10;
-      st.fx.push({ type: 'lightning', x: b.x, y: b.y, life: 0.45, maxLife: 0.45 });
-      st.fx.push({ type: 'ring', x: b.x, y: b.y, r: 18, maxR: 120, color: '#eab308', life: 0.45, maxLife: 0.45 });
-      st.floats.push({ x: b.x + (Math.random() - 0.5) * 30, y: b.y - 45, text: `⚡ -${dmg}`, color: '#b45309', life: 1.0, maxLife: 1.0 });
-    } else if (slot === 4 && cooldowns.s4 <= 0 && player.mp >= 40) {
-      cooldowns.s4 = 10.5;
-      player.mp -= 40;
-      st.shake = 14;
-      for (let i = 0; i < 14; i++) {
-        const a = (Math.PI * 2 * i) / 14;
-        const sx = player.x + Math.cos(a) * 48;
-        const sy = player.y + Math.sin(a) * 48;
-        const aim = Math.atan2(b.y - sy, b.x - sx);
-        st.playerShots.push({
-          x: sx,
-          y: sy,
-          vx: Math.cos(aim) * 650,
-          vy: Math.sin(aim) * 650,
-          dmg: Math.round(st.combatPower * 0.45),
-          color: '#a63d2d',
-          len: 28,
-          life: 1.8
-        });
-      }
-      st.fx.push({ type: 'ring', x: player.x, y: player.y, r: 20, maxR: 150, color: '#a63d2d', life: 0.5, maxLife: 0.5 });
-    }
+  const showFloat = (target, text, color) => {
+    setFloatingTag({ target, text, color, id: Date.now() + Math.random() });
   };
 
+  // ==================== 60FPS CANVAS VFX ENGINE ====================
   useEffect(() => {
-    initState();
-
-    const bgImg = new Image();
-    bgImg.src = '/assets/thuymac/boss_arena_bg.jpg';
-
-    const playerImg = new Image();
-    playerImg.src = skinImage || user?.avatar || '/assets/skins/standing_default.jpg';
-
-    const bossImg = new Image();
-    if (boss?.image) bossImg.src = boss.image;
-
-    const onKeyDown = (e) => {
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-        e.preventDefault();
-      }
-      keysRef.current[e.code] = true;
-      if (e.code === 'Digit1') castSkill(1);
-      if (e.code === 'Digit2' || e.code === 'Space' || e.code === 'ShiftLeft') castSkill(2);
-      if (e.code === 'Digit3') castSkill(3);
-      if (e.code === 'Digit4') castSkill(4);
-      if (e.code === 'KeyJ') castSkill('basic');
-    };
-    const onKeyUp = (e) => {
-      keysRef.current[e.code] = false;
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-
     let rafId = 0;
-    let lastTs = performance.now();
-    let hudTick = 0;
+    let last = performance.now();
 
     const loop = (now) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
-      const st = stateRef.current;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const vfx = vfxRef.current;
+      vfx.time += dt;
+
+      // Ambient hellfire embers around Boss + jade spirit motes around Player
+      if (Math.random() < 0.45) {
+        vfx.particles.push({
+          x: BOSS_POS.x + (Math.random() - 0.5) * 180,
+          y: BOSS_POS.y + (Math.random() - 0.3) * 110,
+          vx: (Math.random() - 0.5) * 28,
+          vy: -35 - Math.random() * 55,
+          r: 2.5 + Math.random() * 4.5,
+          color: Math.random() > 0.3 ? '#2dd4bf' : '#a5f3fc',
+          life: 0.9 + Math.random() * 0.7,
+          maxLife: 1.5
+        });
+      }
+      if (Math.random() < 0.25) {
+        vfx.particles.push({
+          x: PLAYER_POS.x + (Math.random() - 0.5) * 110,
+          y: PLAYER_POS.y + (Math.random() - 0.3) * 90,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -22 - Math.random() * 30,
+          r: 2 + Math.random() * 3,
+          color: Math.random() > 0.4 ? '#c4933b' : '#5eead4',
+          life: 1.0,
+          maxLife: 1.0
+        });
+      }
+
       const canvas = canvasRef.current;
-      if (!st || !canvas) return;
-      const ctx = canvas.getContext('2d');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, W, H);
 
-      if (st.status === 'playing') {
-        st.time += dt;
-        st.shake = Math.max(0, st.shake - dt * 28);
-        const { player, boss: b, cooldowns } = st;
-
-        // Regen MP & Cooldowns
-        player.mp = Math.min(player.maxMp, player.mp + dt * 9.5);
-        player.fireCd = Math.max(0, player.fireCd - dt);
-        player.invuln = Math.max(0, player.invuln - dt);
-        b.hitFlash = Math.max(0, b.hitFlash - dt);
-        cooldowns.s1 = Math.max(0, cooldowns.s1 - dt);
-        cooldowns.s2 = Math.max(0, cooldowns.s2 - dt);
-        cooldowns.s3 = Math.max(0, cooldowns.s3 - dt);
-        cooldowns.s4 = Math.max(0, cooldowns.s4 - dt);
-
-        // Player Movement (Dash / Keyboard / Touch / Auto)
-        if (player.dashTimer > 0) {
-          player.dashTimer -= dt;
-          player.afterimages.push({ x: player.x, y: player.y, alpha: 0.65 });
-          player.x += player.dashVx * dt;
-          player.y += player.dashVy * dt;
-        } else {
-          let mx = 0;
-          let my = 0;
-          if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) my -= 1;
-          if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) my += 1;
-          if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) mx -= 1;
-          if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) mx += 1;
-
-          if (mx === 0 && my === 0 && pointerMoveRef.current) {
-            const dx = pointerMoveRef.current.x - player.x;
-            const dy = pointerMoveRef.current.y - player.y;
-            if (Math.hypot(dx, dy) > 10) {
-              mx = dx;
-              my = dy;
-            }
-          } else if (mx === 0 && my === 0 && autoBattleRef.current) {
-            // Auto-kite & dodge nearest orb
-            const distToBoss = Math.hypot(b.x - player.x, b.y - player.y);
-            const angleToBoss = Math.atan2(b.y - player.y, b.x - player.x);
-            mx = -Math.sin(angleToBoss) * 0.85;
-            my = Math.cos(angleToBoss) * 0.85;
-            if (distToBoss < 210) {
-              mx -= Math.cos(angleToBoss);
-              my -= Math.sin(angleToBoss);
-            } else if (distToBoss > 360) {
-              mx += Math.cos(angleToBoss) * 0.5;
-              my += Math.sin(angleToBoss) * 0.5;
-            }
-            for (const orb of st.bossOrbs) {
-              const od = Math.hypot(player.x - orb.x, player.y - orb.y);
-              if (od < 95) {
-                mx += ((player.x - orb.x) / (od || 1)) * 2.2;
-                my += ((player.y - orb.y) / (od || 1)) * 2.2;
-                if (od < 42 && cooldowns.s2 <= 0) castSkill(2);
-              }
-            }
-            if (cooldowns.s4 <= 0 && player.mp >= 40) castSkill(4);
-            else if (cooldowns.s3 <= 0 && player.mp >= 25) castSkill(3);
-            else if (cooldowns.s1 <= 0 && player.mp >= 15) castSkill(1);
+        // 1. Update & draw particles
+        for (let i = vfx.particles.length - 1; i >= 0; i--) {
+          const p = vfx.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            vfx.particles.splice(i, 1);
+            continue;
           }
-
-          if (mx !== 0 || my !== 0) {
-            const len = Math.hypot(mx, my) || 1;
-            player.x += (mx / len) * player.speed * dt;
-            player.y += (my / len) * player.speed * dt;
-          }
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
 
-        // Clamp player to arena
-        player.x = Math.max(46, Math.min(W - 46, player.x));
-        player.y = Math.max(54, Math.min(H - 64, player.y));
-
-        // Continuous auto-fire sword projectiles toward Boss
-        if (player.fireCd <= 0) {
-          castSkill('basic');
+        // 2. Shockwave rings
+        for (let i = vfx.rings.length - 1; i >= 0; i--) {
+          const r = vfx.rings[i];
+          r.life -= dt;
+          if (r.life <= 0) {
+            vfx.rings.splice(i, 1);
+            continue;
+          }
+          const prog = 1 - r.life / r.maxLife;
+          ctx.save();
+          ctx.globalAlpha = 1 - prog;
+          ctx.strokeStyle = r.color;
+          ctx.lineWidth = (r.width || 6) * (1 - prog);
+          ctx.shadowBlur = 16;
+          ctx.shadowColor = r.color;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.startR + (r.endR - r.startR) * prog, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
 
-        // Update afterimages
-        player.afterimages = player.afterimages
-          .map((a) => ({ ...a, alpha: a.alpha - dt * 2.4 }))
-          .filter((a) => a.alpha > 0);
-
-        // Boss AI
-        const phase2 = b.hp < b.maxHp * 0.5;
-        if (b.telegraph) {
-          b.telegraph.timer -= dt;
-          if (b.telegraph.timer <= 0) {
-            const a = Math.atan2(b.telegraph.y2 - b.y, b.telegraph.x2 - b.x);
-            b.dashVx = Math.cos(a) * (phase2 ? 560 : 470);
-            b.dashVy = Math.sin(a) * (phase2 ? 560 : 470);
-            b.dashTimer = 0.55;
-            b.telegraph = null;
-          }
-        } else if (b.dashTimer > 0) {
-          b.dashTimer -= dt;
-          b.x += b.dashVx * dt;
-          b.y += b.dashVy * dt;
-          b.x = Math.max(70, Math.min(W - 70, b.x));
-          b.y = Math.max(75, Math.min(H - 85, b.y));
-        } else {
-          // Smooth patrol toward player at range
-          const dx = player.x - b.x;
-          const dy = player.y - b.y;
-          const d = Math.hypot(dx, dy) || 1;
-          const desiredSpeed = phase2 ? 78 : 55;
-          if (d > 190) {
-            b.x += (dx / d) * desiredSpeed * dt;
-            b.y += (dy / d) * desiredSpeed * dt;
-          } else {
-            b.x += (-dy / d) * (desiredSpeed * 0.6) * dt;
-            b.y += (dx / d) * (desiredSpeed * 0.6) * dt;
-          }
-          b.x = Math.max(75, Math.min(W - 75, b.x));
-          b.y = Math.max(80, Math.min(H - 85, b.y));
-
-          b.attackTimer -= dt;
-          if (b.attackTimer <= 0) {
-            const pIdx = b.patternIdx % 3;
-            b.patternIdx += 1;
-            const aim = Math.atan2(player.y - b.y, player.x - b.x);
-
-            if (pIdx === 0) {
-              // Pattern 1: Sweeping Arc of Ink-Spirit Orbs (like Screenshot!)
-              const count = phase2 ? 9 : 7;
-              const spread = 1.35;
-              for (let i = 0; i < count; i++) {
-                const a = aim - spread / 2 + (spread * i) / (count - 1);
-                const spd = phase2 ? 235 : 195;
-                st.bossOrbs.push({
-                  x: b.x + Math.cos(a) * 32,
-                  y: b.y + Math.sin(a) * 32,
-                  vx: Math.cos(a) * spd,
-                  vy: Math.sin(a) * spd,
-                  r: 13,
-                  dmg: Math.round(player.maxHp * 0.11),
-                  life: 4.5
-                });
-              }
-              b.attackTimer = phase2 ? 1.8 : 2.3;
-            } else if (pIdx === 1) {
-              // Pattern 2: 360° Bát Quái Ring Wave
-              const count = phase2 ? 14 : 10;
-              for (let i = 0; i < count; i++) {
-                const a = (Math.PI * 2 * i) / count + st.time;
-                const spd = phase2 ? 195 : 165;
-                st.bossOrbs.push({
-                  x: b.x,
-                  y: b.y,
-                  vx: Math.cos(a) * spd,
-                  vy: Math.sin(a) * spd,
-                  r: 12,
-                  dmg: Math.round(player.maxHp * 0.1),
-                  life: 5.0
-                });
-              }
-              st.fx.push({ type: 'ring', x: b.x, y: b.y, r: 20, maxR: 110, color: '#7e22ce', life: 0.4, maxLife: 0.4 });
-              b.attackTimer = phase2 ? 2.0 : 2.5;
-            } else {
-              // Pattern 3: Telegraphed Boss Lunge
-              b.telegraph = {
-                x1: b.x,
-                y1: b.y,
-                x2: b.x + Math.cos(aim) * 380,
-                y2: b.y + Math.sin(aim) * 380,
-                timer: 0.75,
-                maxTimer: 0.75
-              };
-              b.attackTimer = phase2 ? 2.1 : 2.6;
-            }
-          }
-        }
-
-        // Update Player Shots
-        for (let i = st.playerShots.length - 1; i >= 0; i--) {
-          const s = st.playerShots[i];
+        // 3. Flying Swords (Vạn Kiếm Quy Tông)
+        for (let i = vfx.swords.length - 1; i >= 0; i--) {
+          const s = vfx.swords[i];
           s.x += s.vx * dt;
           s.y += s.vy * dt;
           s.life -= dt;
-          const hitDist = Math.hypot(s.x - b.x, s.y - b.y);
-          if (hitDist < b.r + 8) {
-            b.hp = Math.max(0, b.hp - s.dmg);
-            b.hitFlash = 0.12;
-            st.floats.push({
-              x: b.x + (Math.random() - 0.5) * 40,
-              y: b.y - 36,
-              text: `-${s.dmg}`,
-              color: s.color,
-              life: 0.75,
-              maxLife: 0.75
-            });
-            st.fx.push({ type: 'spark', x: s.x, y: s.y, color: s.color, life: 0.2, maxLife: 0.2 });
-            st.playerShots.splice(i, 1);
-          } else if (s.life <= 0 || s.x < -30 || s.x > W + 30 || s.y < -30 || s.y > H + 30) {
-            st.playerShots.splice(i, 1);
-          }
-        }
-
-        // Update Boss Orbs & Contact Damage
-        for (let i = st.bossOrbs.length - 1; i >= 0; i--) {
-          const o = st.bossOrbs[i];
-          o.x += o.vx * dt;
-          o.y += o.vy * dt;
-          o.life -= dt;
-          if (player.invuln <= 0 && Math.hypot(o.x - player.x, o.y - player.y) < o.r + player.r - 4) {
-            player.hp = Math.max(0, player.hp - o.dmg);
-            player.invuln = 0.55;
-            st.shake = 7;
-            st.floats.push({ x: player.x, y: player.y - 24, text: `-${o.dmg}`, color: '#dc2626', life: 0.8, maxLife: 0.8 });
-            st.bossOrbs.splice(i, 1);
+          if (s.life <= 0) {
+            vfx.swords.splice(i, 1);
             continue;
           }
-          if (o.life <= 0 || o.x < -40 || o.x > W + 40 || o.y < -40 || o.y > H + 40) {
-            st.bossOrbs.splice(i, 1);
-          }
-        }
-
-        if (player.invuln <= 0 && Math.hypot(b.x - player.x, b.y - player.y) < b.r + player.r - 8) {
-          const cdmg = Math.round(player.maxHp * 0.13);
-          player.hp = Math.max(0, player.hp - cdmg);
-          player.invuln = 0.75;
-          st.shake = 9;
-          st.floats.push({ x: player.x, y: player.y - 24, text: `-${cdmg}`, color: '#dc2626', life: 0.8, maxLife: 0.8 });
-        }
-
-        // Update FX & Floats
-        st.fx = st.fx.map((f) => ({ ...f, life: f.life - dt })).filter((f) => f.life > 0);
-        st.floats = st.floats
-          .map((f) => ({ ...f, y: f.y - dt * 36, life: f.life - dt }))
-          .filter((f) => f.life > 0);
-
-        // Win / Lose Check
-        if (b.hp <= 0) {
-          st.status = 'victory';
-          if (!victoryFiredRef.current) {
-            victoryFiredRef.current = true;
-            onVictory?.(boss);
-          }
-        } else if (player.hp <= 0) {
-          st.status = 'defeat';
-        }
-      }
-
-      // ==================== RENDER 60FPS INK-WASH ARENA ====================
-      ctx.save();
-      if (st.shake > 0) {
-        ctx.translate((Math.random() - 0.5) * st.shake, (Math.random() - 0.5) * st.shake);
-      }
-
-      // 1. Top-Down Snowy-Jade Bagua Arena Background
-      ctx.fillStyle = '#ece9df';
-      ctx.fillRect(0, 0, W, H);
-      if (bgImg.complete && bgImg.naturalWidth > 0) {
-        ctx.drawImage(bgImg, 0, 0, W, H);
-      }
-
-      // 2. Subtle Rotating Ink Bagua Formation Ring
-      ctx.save();
-      ctx.translate(W * 0.42, H * 0.52);
-      ctx.rotate(st.time * 0.08);
-      ctx.strokeStyle = 'rgba(26, 77, 76, 0.18)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 150, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([12, 8]);
-      ctx.beginPath();
-      ctx.arc(0, 0, 122, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      // 3. Boss Lunge Telegraph Warning
-      const { boss: b, player } = st;
-      if (b.telegraph) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(166, 61, 45, 0.65)';
-        ctx.lineWidth = 44;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(b.telegraph.x1, b.telegraph.y1);
-        ctx.lineTo(b.telegraph.x2, b.telegraph.y2);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(254, 202, 202, 0.85)';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([10, 8]);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 4. Player Dash Afterimages
-      for (const a of player.afterimages) {
-        ctx.save();
-        ctx.globalAlpha = a.alpha * 0.55;
-        ctx.fillStyle = '#1a8b7d';
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, player.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // 5. Boss Entity (Ink-Wash Shadow + Aura + Sprite)
-      ctx.save();
-      const breathe = Math.sin(st.time * 4) * 3;
-      ctx.fillStyle = 'rgba(15, 23, 30, 0.28)';
-      ctx.beginPath();
-      ctx.ellipse(b.x, b.y + b.r - 4, b.r * 0.9, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Phase 2 Demon Aura
-      if (b.hp < b.maxHp * 0.5) {
-        ctx.strokeStyle = 'rgba(166, 61, 45, 0.7)';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y + breathe, b.r + 10 + Math.sin(st.time * 8) * 3, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      ctx.beginPath();
-      ctx.arc(b.x, b.y + breathe, b.r, 0, Math.PI * 2);
-      ctx.save();
-      ctx.clip();
-      if (bossImg.complete && bossImg.naturalWidth > 0) {
-        ctx.drawImage(bossImg, b.x - b.r, b.y + breathe - b.r, b.r * 2, b.r * 2);
-      } else {
-        const grad = ctx.createRadialGradient(b.x, b.y + breathe, 8, b.x, b.y + breathe, b.r);
-        grad.addColorStop(0, '#3b1c2a');
-        grad.addColorStop(1, '#111820');
-        ctx.fillStyle = grad;
-        ctx.fill();
-      }
-      if (b.hitFlash > 0) {
-        ctx.fillStyle = 'rgba(255, 250, 230, 0.55)';
-        ctx.fillRect(b.x - b.r, b.y + breathe - b.r, b.r * 2, b.r * 2);
-      }
-      ctx.restore();
-      ctx.strokeStyle = b.hitFlash > 0 ? '#facc15' : '#24303c';
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
-      ctx.restore();
-
-      // 6. Player Cultivator Entity + Mini HP Bar above head
-      ctx.save();
-      ctx.fillStyle = 'rgba(15, 23, 30, 0.24)';
-      ctx.beginPath();
-      ctx.ellipse(player.x, player.y + player.r + 2, 14, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-      ctx.save();
-      ctx.clip();
-      if (playerImg.complete && playerImg.naturalWidth > 0) {
-        ctx.drawImage(playerImg, player.x - player.r, player.y - player.r, player.r * 2, player.r * 2);
-      } else {
-        ctx.fillStyle = '#1a4d4c';
-        ctx.fill();
-      }
-      ctx.restore();
-      ctx.strokeStyle = player.invuln > 0 ? '#38bdf8' : '#c4933b';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      // Mini HP bar above player head (authentic to screenshot!)
-      const hpRatio = player.hp / Math.max(1, player.maxHp);
-      ctx.fillStyle = 'rgba(15, 23, 30, 0.75)';
-      ctx.fillRect(player.x - 18, player.y - 26, 36, 5);
-      ctx.fillStyle = hpRatio > 0.35 ? '#22c55e' : '#ef4444';
-      ctx.fillRect(player.x - 17, player.y - 25, 34 * hpRatio, 3);
-      ctx.restore();
-
-      // 7. Boss Bullet-Hell Ink-Spirit Orbs (Signature Purple/Ink Orbs from Screenshot!)
-      for (const o of st.bossOrbs) {
-        ctx.save();
-        const g = ctx.createRadialGradient(o.x - 3, o.y - 3, 2, o.x, o.y, o.r);
-        g.addColorStop(0, '#f3e8ff');
-        g.addColorStop(0.45, '#9333ea');
-        g.addColorStop(0.8, '#3b0764');
-        g.addColorStop(1, 'rgba(17, 24, 39, 0.9)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#1f2937';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 8. Player Flying Sword Projectiles
-      for (const s of st.playerShots) {
-        const a = Math.atan2(s.vy, s.vx);
-        ctx.save();
-        ctx.translate(s.x, s.y);
-        ctx.rotate(a);
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = 4;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-s.len * 0.6, 0);
-        ctx.lineTo(s.len * 0.6, 0);
-        ctx.stroke();
-        ctx.strokeStyle = '#fef9c3';
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 9. Skill VFX (Rings, Lightning Pillars, Sparks)
-      for (const f of st.fx) {
-        const t = 1 - f.life / f.maxLife;
-        ctx.save();
-        ctx.globalAlpha = 1 - t;
-        if (f.type === 'ring') {
-          ctx.strokeStyle = f.color;
-          ctx.lineWidth = 4 * (1 - t);
+          const angle = Math.atan2(s.vy, s.vx);
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(angle);
+          ctx.shadowBlur = 14;
+          ctx.shadowColor = '#facc15';
+          ctx.strokeStyle = '#14b8a6';
+          ctx.lineWidth = 6;
+          ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r + (f.maxR - f.r) * t, 0, Math.PI * 2);
+          ctx.moveTo(-36, 0);
+          ctx.lineTo(28, 0);
           ctx.stroke();
-        } else if (f.type === 'lightning') {
-          ctx.strokeStyle = '#facc15';
-          ctx.lineWidth = 8 * (1 - t);
+          ctx.strokeStyle = '#fef9c3';
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.moveTo(f.x, 0);
-          ctx.lineTo(f.x - 14, f.y * 0.35);
-          ctx.lineTo(f.x + 12, f.y * 0.7);
-          ctx.lineTo(f.x, f.y);
+          ctx.moveTo(-28, 0);
+          ctx.lineTo(32, 0);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 4. Crescent Sword Slashes & Hellfire Claw Marks
+        for (let i = vfx.slashes.length - 1; i >= 0; i--) {
+          const sl = vfx.slashes[i];
+          sl.life -= dt;
+          if (sl.life <= 0) {
+            vfx.slashes.splice(i, 1);
+            continue;
+          }
+          const prog = 1 - sl.life / sl.maxLife;
+          ctx.save();
+          ctx.translate(sl.x, sl.y);
+          ctx.rotate(sl.angle);
+          ctx.globalAlpha = Math.sin(prog * Math.PI);
+          ctx.shadowBlur = 22;
+          ctx.shadowColor = sl.glow;
+
+          if (sl.kind === 'claw') {
+            // 3 Blazing Hellfire Claw Tears!
+            for (let k = -1; k <= 1; k++) {
+              const offset = k * 34;
+              const sweep = Math.min(1, prog * 1.9);
+              ctx.strokeStyle = sl.color;
+              ctx.lineWidth = 14 * (1 - prog * 0.45);
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(-95, offset - 14);
+              ctx.quadraticCurveTo(0, offset + 12, -95 + 195 * sweep, offset - 6);
+              ctx.stroke();
+
+              ctx.strokeStyle = '#ecfeff';
+              ctx.lineWidth = 4.5 * (1 - prog * 0.4);
+              ctx.beginPath();
+              ctx.moveTo(-88, offset - 12);
+              ctx.quadraticCurveTo(0, offset + 10, -88 + 185 * sweep, offset - 5);
+              ctx.stroke();
+            }
+          } else {
+            // Sweeping Jade-Gold Sword Crescent Arc!
+            ctx.strokeStyle = sl.color;
+            ctx.lineWidth = 18 * (1 - prog * 0.5);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(0, 0, sl.radius || 95, -1.15, -1.15 + 2.3 * Math.min(1, prog * 1.7));
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fef9c3';
+            ctx.lineWidth = 6 * (1 - prog * 0.4);
+            ctx.beginPath();
+            ctx.arc(0, 0, (sl.radius || 95) + 4, -1.05, -1.05 + 2.1 * Math.min(1, prog * 1.7));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 5. Hellfire Breath Stream (Thổi Ra Lửa Địa Ngục!)
+        for (let i = vfx.beams.length - 1; i >= 0; i--) {
+          const bm = vfx.beams[i];
+          bm.life -= dt;
+          if (bm.life <= 0) {
+            vfx.beams.splice(i, 1);
+            continue;
+          }
+          const prog = 1 - bm.life / bm.maxLife;
+          const reach = Math.min(1, prog * 2.6);
+          const endX = bm.x1 + (bm.x2 - bm.x1) * reach;
+          const endY = bm.y1 + (bm.y2 - bm.y1) * reach;
+
+          ctx.save();
+          ctx.globalAlpha = prog > 0.78 ? (1 - prog) / 0.22 : 0.95;
+          ctx.shadowBlur = 28;
+          ctx.shadowColor = '#06b6d4';
+
+          // Outer spectral cyan-blue flame cone
+          const grad = ctx.createLinearGradient(bm.x1, bm.y1, endX, endY);
+          grad.addColorStop(0, '#ecfeff');
+          grad.addColorStop(0.35, '#2dd4bf');
+          grad.addColorStop(0.75, '#0284c7');
+          grad.addColorStop(1, 'rgba(15, 23, 42, 0.2)');
+
+          ctx.strokeStyle = grad;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 46 + Math.sin(vfx.time * 40) * 10;
+          ctx.beginPath();
+          ctx.moveTo(bm.x1, bm.y1);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+
+          // White-hot hellfire core
+          ctx.strokeStyle = '#f0fdfa';
+          ctx.lineWidth = 18 + Math.cos(vfx.time * 50) * 5;
+          ctx.beginPath();
+          ctx.moveTo(bm.x1, bm.y1);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+          ctx.restore();
+
+          // Spawn roaring hellfire plumes along the breath stream
+          for (let k = 0; k < 3; k++) {
+            const t = Math.random() * reach;
+            vfx.particles.push({
+              x: bm.x1 + (bm.x2 - bm.x1) * t + (Math.random() - 0.5) * 38,
+              y: bm.y1 + (bm.y2 - bm.y1) * t + (Math.random() - 0.5) * 38,
+              vx: (bm.x2 - bm.x1) * 0.25 + (Math.random() - 0.5) * 60,
+              vy: (bm.y2 - bm.y1) * 0.25 - 35 - Math.random() * 40,
+              r: 6 + Math.random() * 9,
+              color: Math.random() > 0.35 ? '#2dd4bf' : '#e0f2fe',
+              life: 0.38,
+              maxLife: 0.38
+            });
+          }
+        }
+
+        // 6. Spectral Wolf Jaws Chomp (Lao Tới Cắn Xé!)
+        for (let i = vfx.jaws.length - 1; i >= 0; i--) {
+          const jw = vfx.jaws[i];
+          jw.life -= dt;
+          if (jw.life <= 0) {
+            vfx.jaws.splice(i, 1);
+            continue;
+          }
+          const prog = 1 - jw.life / jw.maxLife;
+          const openGap = Math.max(0, 52 * (1 - Math.min(1, prog * 2.2)));
+          ctx.save();
+          ctx.translate(jw.x, jw.y);
+          ctx.globalAlpha = prog > 0.7 ? (1 - prog) / 0.3 : 1;
+          ctx.fillStyle = '#2dd4bf';
+          ctx.strokeStyle = '#ecfeff';
+          ctx.lineWidth = 3;
+          ctx.shadowBlur = 22;
+          ctx.shadowColor = '#06b6d4';
+
+          // Upper fangs
+          for (let f = -2; f <= 2; f++) {
+            ctx.beginPath();
+            ctx.moveTo(f * 26 - 12, -openGap - 40);
+            ctx.lineTo(f * 26 + 12, -openGap - 40);
+            ctx.lineTo(f * 26, -openGap + 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          // Lower fangs
+          for (let f = -2; f <= 2; f++) {
+            ctx.beginPath();
+            ctx.moveTo(f * 26 - 12, openGap + 40);
+            ctx.lineTo(f * 26 + 12, openGap + 40);
+            ctx.lineTo(f * 26, openGap - 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 7. Lightning Bolts (Cửu Tiêu Lôi Đình)
+        for (let i = vfx.bolts.length - 1; i >= 0; i--) {
+          const bl = vfx.bolts[i];
+          bl.life -= dt;
+          if (bl.life <= 0) {
+            vfx.bolts.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = bl.life / bl.maxLife;
+          ctx.shadowBlur = 24;
+          ctx.shadowColor = '#facc15';
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 9;
+          ctx.beginPath();
+          ctx.moveTo(bl.x, 0);
+          ctx.lineTo(bl.x - 24, bl.y * 0.35);
+          ctx.lineTo(bl.x + 22, bl.y * 0.68);
+          ctx.lineTo(bl.x, bl.y);
           ctx.stroke();
           ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 3 * (1 - t);
+          ctx.lineWidth = 3.5;
           ctx.stroke();
-        } else if (f.type === 'spark') {
-          ctx.fillStyle = f.color;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, 10 * (1 - t), 0, Math.PI * 2);
-          ctx.fill();
+          ctx.restore();
         }
-        ctx.restore();
-      }
-
-      // 10. Floating Damage Numbers
-      ctx.save();
-      ctx.font = 'bold 16px "Literata", serif';
-      ctx.textAlign = 'center';
-      for (const fl of st.floats) {
-        ctx.globalAlpha = Math.min(1, fl.life / fl.maxLife);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(fl.text, fl.x + 1, fl.y + 1);
-        ctx.fillStyle = fl.color;
-        ctx.fillText(fl.text, fl.x, fl.y);
-      }
-      ctx.restore();
-
-      ctx.restore();
-
-      // Sync React HUD at ~12Hz for smooth bars without overhead
-      hudTick += dt;
-      if (hudTick >= 0.08) {
-        hudTick = 0;
-        setHud({
-          bossHp: Math.round(st.boss.hp),
-          bossMaxHp: st.boss.maxHp,
-          playerHp: Math.round(st.player.hp),
-          playerMaxHp: st.player.maxHp,
-          mp: Math.round(st.player.mp),
-          phase: st.boss.hp < st.boss.maxHp * 0.5 ? 2 : 1,
-          status: st.status,
-          cd1: Number(st.cooldowns.s1.toFixed(1)),
-          cd2: Number(st.cooldowns.s2.toFixed(1)),
-          cd3: Number(st.cooldowns.s3.toFixed(1)),
-          cd4: Number(st.cooldowns.s4.toFixed(1))
-        });
       }
 
       rafId = requestAnimationFrame(loop);
     };
 
     rafId = requestAnimationFrame(loop);
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, [boss?.id]);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
 
-  // Pointer / Touch Drag-to-Move on Canvas
-  const updatePointer = (e) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    pointerMoveRef.current = {
-      x: ((clientX - rect.left) / rect.width) * W,
-      y: ((clientY - rect.top) / rect.height) * H
-    };
+  // Helper to spawn particle bursts
+  const burstParticles = (x, y, color, count = 24) => {
+    const vfx = vfxRef.current;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 70 + Math.random() * 210;
+      vfx.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r: 3 + Math.random() * 5,
+        color,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8
+      });
+    }
   };
+
+  // ==================== BOSS TURN AI (3 HELLFIRE SIGNATURE MOVES) ====================
+  const runBossTurn = (currentPlayerHp, isGuarding) => {
+    setTurn('boss');
+    const moveIdx = bossTurnCountRef.current % 3;
+    bossTurnCountRef.current += 1;
+
+    const rawDmg = Math.round(playerMaxHp * (0.17 + Math.random() * 0.08));
+    const finalDmg = Math.max(12, isGuarding ? Math.round(rawDmg * 0.55) : rawDmg);
+    const vfx = vfxRef.current;
+
+    if (moveIdx === 0) {
+      // MOVE 1: Cào Ra Lửa Địa Ngục (Hellfire Claw)
+      setBattleText(`🔥 ${boss?.name || 'Ma Lang Hỏa Thần'} gầm rít, vung vuốt tung 【Cào Ra Lửa Địa Ngục】!`);
+      setBossAnim('claw');
+      setTimeout(() => {
+        vfx.slashes.push({
+          kind: 'claw',
+          x: PLAYER_POS.x + 10,
+          y: PLAYER_POS.y - 10,
+          angle: -0.55,
+          color: '#14b8a6',
+          glow: '#2dd4bf',
+          life: 0.62,
+          maxLife: 0.62
+        });
+        vfx.rings.push({ x: PLAYER_POS.x, y: PLAYER_POS.y, startR: 15, endR: 120, color: '#2dd4bf', life: 0.45, maxLife: 0.45 });
+        burstParticles(PLAYER_POS.x, PLAYER_POS.y, '#2dd4bf', 32);
+        burstParticles(PLAYER_POS.x, PLAYER_POS.y, '#f97316', 14);
+        setPlayerAnim('hit');
+        triggerShake(360);
+        showFloat('player', `🔥 -${finalDmg}`, '#dc2626');
+        const nextHp = Math.max(0, currentPlayerHp - finalDmg);
+        setPlayerHp(nextHp);
+        setTimeout(() => {
+          setBossAnim('idle');
+          setPlayerAnim('idle');
+          finishBossTurn(nextHp);
+        }, 550);
+      }, 360);
+    } else if (moveIdx === 1) {
+      // MOVE 2: Thổi Ra Lửa Địa Ngục (Hellfire Breath)
+      setBattleText(`☄️ ${boss?.name || 'Ma Lang Hỏa Thần'} há miệng tụ hỏa, phun luồng 【Thổi Ra Lửa Địa Ngục】 thiêu đốt!`);
+      setBossAnim('breath');
+      vfx.rings.push({ x: BOSS_POS.x - 55, y: BOSS_POS.y + 10, startR: 8, endR: 70, color: '#2dd4bf', life: 0.35, maxLife: 0.35 });
+      setTimeout(() => {
+        vfx.beams.push({
+          x1: BOSS_POS.x - 65,
+          y1: BOSS_POS.y + 12,
+          x2: PLAYER_POS.x + 15,
+          y2: PLAYER_POS.y - 10,
+          life: 0.85,
+          maxLife: 0.85
+        });
+        setTimeout(() => {
+          burstParticles(PLAYER_POS.x, PLAYER_POS.y, '#2dd4bf', 38);
+          setPlayerAnim('hit');
+          triggerShake(420);
+          showFloat('player', `☄️ -${finalDmg}`, '#dc2626');
+          const nextHp = Math.max(0, currentPlayerHp - finalDmg);
+          setPlayerHp(nextHp);
+          setTimeout(() => {
+            setBossAnim('idle');
+            setPlayerAnim('idle');
+            finishBossTurn(nextHp);
+          }, 550);
+        }, 320);
+      }, 320);
+    } else {
+      // MOVE 3: Di Chuyển Lao Tới Cắn Xé + Bùng Nổ Lửa Địa Ngục!
+      setBattleText(`🐺 ${boss?.name || 'Ma Lang Hỏa Thần'} hóa tàn ảnh lao thẳng tới tung 【Lao Tới Cắn Xé & Phun Lửa】!`);
+      setBossAnim('lunge_bite');
+      setTimeout(() => {
+        vfx.jaws.push({
+          x: PLAYER_POS.x + 10,
+          y: PLAYER_POS.y - 15,
+          life: 0.58,
+          maxLife: 0.58
+        });
+        vfx.rings.push({ x: PLAYER_POS.x, y: PLAYER_POS.y, startR: 20, endR: 145, color: '#06b6d4', width: 8, life: 0.5, maxLife: 0.5 });
+        burstParticles(PLAYER_POS.x, PLAYER_POS.y, '#2dd4bf', 40);
+        burstParticles(PLAYER_POS.x, PLAYER_POS.y, '#facc15', 16);
+        setPlayerAnim('hit');
+        triggerShake(460);
+        showFloat('player', `🐺 -${finalDmg}`, '#dc2626');
+        const nextHp = Math.max(0, currentPlayerHp - finalDmg);
+        setPlayerHp(nextHp);
+        setTimeout(() => {
+          setBossAnim('idle');
+          setPlayerAnim('idle');
+          finishBossTurn(nextHp);
+        }, 620);
+      }, 420);
+    }
+  };
+
+  const finishBossTurn = (nextPlayerHp) => {
+    setGuarding(false);
+    if (nextPlayerHp <= 0) {
+      setTurn('defeat');
+      setBattleText(`Đạo hữu đã gục ngã trước Lửa Địa Ngục của 【${boss?.name || 'Ma Lang Hỏa Thần'}】! Hãy hồi sức và tái chiến!`);
+      return;
+    }
+    setPlayerMp((m) => Math.min(100, m + 12));
+    setTurn('player');
+    setBattleText(`Đến lượt của bạn! Chọn chiêu thức tiếp theo để trảm diệt 【${boss?.name || 'Ma Lang Hỏa Thần'}】.`);
+  };
+
+  // ==================== PLAYER TURN MOVES (POKÉMON 4-SKILL MENU) ====================
+  const handlePlayerMove = (moveId) => {
+    if (turn !== 'player') return;
+    const vfx = vfxRef.current;
+
+    if (moveId === 'heal') {
+      setTurn('animating');
+      setGuarding(true);
+      const healAmt = Math.round(playerMaxHp * 0.32);
+      const nextHp = Math.min(playerMaxHp, playerHp + healAmt);
+      setPlayerHp(nextHp);
+      setPlayerMp((m) => Math.min(100, m + 35));
+      setPlayerAnim('heal');
+      vfx.rings.push({ x: PLAYER_POS.x, y: PLAYER_POS.y, startR: 15, endR: 115, color: '#10b981', life: 0.55, maxLife: 0.55 });
+      burstParticles(PLAYER_POS.x, PLAYER_POS.y, '#34d399', 26);
+      showFloat('player', `+${healAmt} HP`, '#15803d');
+      setBattleText(`🛡️ Đạo hữu vận công 【Tụ Khí Hồi Phục】 (+${healAmt} HP, +35 Linh Lực, giảm 45% sát thương lượt tới)!`);
+      setTimeout(() => {
+        setPlayerAnim('idle');
+        runBossTurn(nextHp, true);
+      }, 900);
+      return;
+    }
+
+    if (moveId === 'van_kiem' && playerMp < 30) return;
+    if (moveId === 'thien_loi' && playerMp < 25) return;
+
+    setTurn('animating');
+    let dmg = 0;
+
+    if (moveId === 'slash') {
+      dmg = Math.round(combatPower * (1.25 + Math.random() * 0.25));
+      setBattleText(`⚔️ Đạo hữu lao tới vung kiếm tung 【Ngự Kiếm Trảm】!`);
+      setPlayerAnim('lunge');
+      setTimeout(() => {
+        vfx.slashes.push({
+          kind: 'sword',
+          x: BOSS_POS.x - 10,
+          y: BOSS_POS.y + 5,
+          angle: -0.35,
+          radius: 105,
+          color: '#14b8a6',
+          glow: '#facc15',
+          life: 0.5,
+          maxLife: 0.5
+        });
+        vfx.rings.push({ x: BOSS_POS.x, y: BOSS_POS.y, startR: 15, endR: 120, color: '#facc15', life: 0.4, maxLife: 0.4 });
+        burstParticles(BOSS_POS.x, BOSS_POS.y, '#facc15', 28);
+        setBossAnim('hit');
+        triggerShake(280);
+        showFloat('boss', `⚔️ -${dmg}`, '#b45309');
+        applyDamageToBoss(dmg);
+      }, 300);
+    } else if (moveId === 'van_kiem') {
+      setPlayerMp((m) => Math.max(0, m - 30));
+      dmg = Math.round(combatPower * (2.35 + Math.random() * 0.35));
+      setBattleText(`🌀 Đạo hữu triệu hồi kiếm trận tung tuyệt kỹ 【Vạn Kiếm Quy Tông】!`);
+      setPlayerAnim('lunge');
+      for (let i = 0; i < 8; i++) {
+        setTimeout(() => {
+          const sx = PLAYER_POS.x + (Math.random() - 0.5) * 140;
+          const sy = PLAYER_POS.y - 80 + (Math.random() - 0.5) * 80;
+          const a = Math.atan2(BOSS_POS.y - sy, BOSS_POS.x - sx);
+          vfx.swords.push({
+            x: sx,
+            y: sy,
+            vx: Math.cos(a) * 1150,
+            vy: Math.sin(a) * 1150,
+            life: 0.52
+          });
+        }, i * 55);
+      }
+      setTimeout(() => {
+        vfx.slashes.push({ kind: 'sword', x: BOSS_POS.x, y: BOSS_POS.y, angle: 0.4, radius: 125, color: '#a63d2d', glow: '#f59e0b', life: 0.55, maxLife: 0.55 });
+        vfx.slashes.push({ kind: 'sword', x: BOSS_POS.x, y: BOSS_POS.y, angle: -0.9, radius: 115, color: '#f59e0b', glow: '#fef08a', life: 0.55, maxLife: 0.55 });
+        burstParticles(BOSS_POS.x, BOSS_POS.y, '#f59e0b', 42);
+        setBossAnim('hit');
+        triggerShake(420);
+        showFloat('boss', `🌀 -${dmg}`, '#a63d2d');
+        applyDamageToBoss(dmg);
+      }, 480);
+    } else if (moveId === 'thien_loi') {
+      setPlayerMp((m) => Math.max(0, m - 25));
+      dmg = Math.round(combatPower * (1.95 + Math.random() * 0.3));
+      setBattleText(`⚡ Đạo hữu dẫn động thiên địa tung 【Cửu Tiêu Lôi Đình】!`);
+      setTimeout(() => {
+        vfx.bolts.push({ x: BOSS_POS.x - 28, y: BOSS_POS.y + 35, life: 0.45, maxLife: 0.45 });
+        vfx.bolts.push({ x: BOSS_POS.x + 20, y: BOSS_POS.y + 20, life: 0.5, maxLife: 0.5 });
+        vfx.rings.push({ x: BOSS_POS.x, y: BOSS_POS.y + 20, startR: 20, endR: 150, color: '#facc15', width: 8, life: 0.48, maxLife: 0.48 });
+        burstParticles(BOSS_POS.x, BOSS_POS.y, '#fde047', 38);
+        setBossAnim('hit');
+        triggerShake(380);
+        showFloat('boss', `⚡ -${dmg}`, '#ca8a04');
+        applyDamageToBoss(dmg);
+      }, 260);
+    }
+  };
+
+  const applyDamageToBoss = (dmg) => {
+    const nextBossHp = Math.max(0, bossHp - dmg);
+    setBossHp(nextBossHp);
+    setTimeout(() => {
+      setPlayerAnim('idle');
+      setBossAnim('idle');
+      if (nextBossHp <= 0) {
+        setTurn('victory');
+        setBattleText(`🎉 Chúc mừng! Đạo hữu đã trảm diệt 【${boss?.name || 'Ma Lang Hỏa Thần'}】 và thu hoạch toàn bộ chiến lợi phẩm!`);
+        if (!victoryTriggeredRef.current) {
+          victoryTriggeredRef.current = true;
+          onVictory?.(boss);
+        }
+        return;
+      }
+      runBossTurn(playerHp, false);
+    }, 620);
+  };
+
+  const resetBattle = () => {
+    victoryTriggeredRef.current = false;
+    bossTurnCountRef.current = 0;
+    setPlayerHp(playerMaxHp);
+    setPlayerMp(100);
+    setBossHp(bossMaxHp);
+    setGuarding(false);
+    setTurn('player');
+    setPlayerAnim('idle');
+    setBossAnim('idle');
+    setBattleText(`Tái chiến 【${boss?.name || 'Ma Lang Hỏa Thần'}】! Hãy chọn chiêu thức!`);
+  };
+
+  const bossHpPct = Math.round((bossHp / Math.max(1, bossMaxHp)) * 100);
+  const playerHpPct = Math.round((playerHp / Math.max(1, playerMaxHp)) * 100);
 
   return (
     <div className="space-y-3">
-      {/* Top Arena Bar */}
+      {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-[#faf7f0]/95 border border-[#cfc4ab] rounded-2xl px-4 py-2.5 shadow-sm">
         <div className="flex items-center gap-3">
           <button
@@ -747,142 +638,258 @@ export default function ThuyMacBossArena({
           </button>
           <div>
             <div className="font-bold text-sm text-[#1f2e3a] flex items-center gap-2">
-              <span>{boss?.name}</span>
-              {hud.phase === 2 && (
-                <span className="px-2 py-0.5 rounded bg-[#a63d2d] text-[#faf7f0] text-[10px] font-bold animate-pulse">
-                  CUỒNG BẠO
-                </span>
-              )}
+              <Flame className="w-4 h-4 text-[#0d9488]" />
+              <span>Quyết Chiến Theo Lượt (Phong Cách Pokémon): {boss?.name}</span>
             </div>
             <div className="text-[11px] text-[#5e7180]">
-              Di chuyển: <strong>WASD / Phím Mũi Tên</strong> hoặc <strong>Kéo Chuột / Chạm Màn Hình</strong> để né Ma Châu • <strong>Space</strong> Độn Ảnh
+              Chiêu Boss: <strong>Cào Lửa Địa Ngục</strong> • <strong>Thổi Lửa Địa Ngục</strong> • <strong>Lao Tới Cắn Xé</strong>
             </div>
           </div>
         </div>
-
-        <button
-          onClick={() => setAutoBattle((v) => !v)}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-            autoBattle
-              ? 'bg-[#1a4d4c] text-[#f4e4bc] shadow'
-              : 'bg-[#eae5d8] text-[#24303c] hover:bg-[#dfd8c5]'
-          }`}
-        >
-          <Bot className="w-4 h-4" />
-          {autoBattle ? 'Đang Tự Né & Đánh' : 'Bật Tự Chiến'}
-        </button>
+        <span className="px-3 py-1 rounded-full bg-[#1a4d4c] text-[#f4e4bc] text-xs font-bold">
+          {turn === 'player' ? '⚔️ Lượt Của Bạn' : turn === 'boss' ? '🔥 Lượt Yêu Vương' : turn === 'victory' ? '🏆 Toàn Thắng' : turn === 'defeat' ? '💀 Bại Trận' : '✨ Đang Xuất Chiêu...'}
+        </span>
       </div>
 
-      {/* 16:9 Real-Time 60FPS Arena Stage */}
-      <div className="relative w-full aspect-video rounded-2xl overflow-hidden border-2 border-[#3a2f26] shadow-2xl bg-[#ece9df] select-none">
-        {/* Top Boss HP Bar Overlay */}
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 w-[72%] max-w-lg pointer-events-none">
-          <div className="flex justify-between text-[11px] font-bold text-[#1f2e3a] bg-[#faf7f0]/85 px-2.5 py-0.5 rounded-t-lg border border-b-0 border-[#cfc4ab]">
-            <span>🐉 {boss?.name}</span>
-            <span className="text-[#a63d2d]">
-              {hud.bossHp.toLocaleString('vi-VN')} / {hud.bossMaxHp.toLocaleString('vi-VN')}
+      {/* ==================== POKÉMON BATTLE STAGE ==================== */}
+      <motion.div
+        animate={screenShake ? { x: [0, -10, 10, -7, 7, 0], y: [0, 5, -5, 3, -3, 0] } : { x: 0, y: 0 }}
+        transition={{ duration: 0.34 }}
+        className="relative w-full aspect-[16/9] min-h-[340px] rounded-2xl overflow-hidden border-2 border-[#3b2e24] shadow-2xl bg-[#eae6da] select-none"
+      >
+        {/* Ink-Wash Arena Background */}
+        <img
+          src="/assets/thuymac/boss_arena_bg.jpg"
+          alt="Đấu Trường Thủy Mặc"
+          className="absolute inset-0 w-full h-full object-cover opacity-90"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0f2426]/20 via-transparent to-[#1c1a17]/40 pointer-events-none" />
+
+        {/* TOP-LEFT POKÉMON BOSS STATUS CARD */}
+        <div className="absolute top-3 left-3 sm:top-5 sm:left-5 z-20 w-[56%] max-w-[300px] rounded-2xl bg-[#faf7f0]/95 border-2 border-[#2c3b42] p-3 shadow-xl">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-xs sm:text-sm text-[#1f2e3a] truncate">{boss?.name}</span>
+            <span className="px-2 py-0.5 rounded bg-[#0f766e] text-[#ecfeff] text-[10px] font-bold shrink-0">
+              BOSS
             </span>
           </div>
-          <div className="h-3 rounded-b-lg bg-[#241c1a]/85 border border-[#c4933b] overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-[#a63d2d] via-[#dc2626] to-[#f59e0b] transition-all duration-150"
-              style={{ width: `${Math.round((hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100)}%` }}
-            />
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="text-[10px] font-extrabold text-[#a63d2d]">HP</span>
+            <div className="flex-1 h-2.5 rounded-full bg-[#ded8c8] border border-[#b5ad98] overflow-hidden">
+              <div
+                className={`h-full transition-all duration-500 ${
+                  bossHpPct > 50 ? 'bg-emerald-500' : bossHpPct > 22 ? 'bg-amber-500' : 'bg-rose-600'
+                }`}
+                style={{ width: `${bossHpPct}%` }}
+              />
+            </div>
+          </div>
+          <div className="text-right text-[10px] font-bold text-[#4a637d] mt-0.5">
+            {bossHp.toLocaleString('vi-VN')} / {bossMaxHp.toLocaleString('vi-VN')}
           </div>
         </div>
 
+        {/* TOP-RIGHT BOSS PLATFORM + LIVELY ANIMATED MA LANG HỎA THẦN */}
+        <div className="absolute right-[6%] sm:right-[10%] top-[10%] sm:top-[12%] z-10 w-[38%] max-w-[300px] flex flex-col items-center">
+          {/* Glowing Cyan Hellfire Ground Shadow */}
+          <div className="absolute bottom-2 w-[82%] h-8 rounded-full bg-[#0f766e]/35 blur-md" />
+          <motion.img
+            src={bossImage}
+            alt={boss?.name}
+            animate={
+              bossAnim === 'lunge_bite'
+                ? { x: [-10, -340, -310, 0], y: [0, 145, 130, 0], scale: [1, 1.22, 1.15, 1] }
+                : bossAnim === 'claw'
+                ? { x: [0, -75, 0], y: [0, 28, 0], rotate: [0, -6, 0] }
+                : bossAnim === 'breath'
+                ? { x: [0, 22, -16, 0], scale: [1, 1.09, 1.05, 1] }
+                : bossAnim === 'hit'
+                ? { x: [0, 18, -14, 10, 0], filter: ['brightness(1)', 'brightness(2.2)', 'brightness(1)'] }
+                : { y: [0, -8, 0], scaleY: [1, 1.035, 1], scaleX: [1, 0.985, 1] }
+            }
+            transition={
+              bossAnim === 'idle'
+                ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+                : { duration: 0.72, ease: 'easeInOut' }
+            }
+            className="w-full h-auto max-h-[235px] object-contain drop-shadow-[0_10px_22px_rgba(20,184,166,0.5)]"
+          />
+          <AnimatePresence>
+            {floatingTag && floatingTag.target === 'boss' && (
+              <motion.div
+                key={floatingTag.id}
+                initial={{ opacity: 0, y: 10, scale: 0.8 }}
+                animate={{ opacity: 1, y: -34, scale: 1.15 }}
+                exit={{ opacity: 0, y: -55 }}
+                transition={{ duration: 0.7 }}
+                className="absolute top-2 font-extrabold text-xl sm:text-2xl drop-shadow-[0_2px_4px_rgba(255,255,255,0.95)]"
+                style={{ color: floatingTag.color }}
+              >
+                {floatingTag.text}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* BOTTOM-LEFT PLAYER PLATFORM + LIVELY STANDING CULTIVATOR */}
+        <div className="absolute left-[6%] sm:left-[12%] bottom-[4%] z-10 w-[30%] max-w-[210px] flex flex-col items-center">
+          <div className="absolute bottom-1 w-[80%] h-7 rounded-full bg-[#1a4d4c]/30 blur-md" />
+          <motion.img
+            src={playerImage}
+            alt={user?.displayName || 'Tu Sĩ'}
+            animate={
+              playerAnim === 'lunge'
+                ? { x: [0, 260, 0], y: [0, -95, 0], rotate: [0, 12, -4, 0], scale: [1, 1.1, 1] }
+                : playerAnim === 'hit'
+                ? { x: [0, -18, 14, -8, 0], filter: ['brightness(1)', 'brightness(1.9) saturate(1.8)', 'brightness(1)'] }
+                : playerAnim === 'heal'
+                ? { y: [0, -14, 0], filter: ['brightness(1)', 'brightness(1.4)', 'brightness(1)'] }
+                : { y: [0, -6, 0], scaleY: [1, 1.025, 1] }
+            }
+            transition={
+              playerAnim === 'idle'
+                ? { duration: 2.5, repeat: Infinity, ease: 'easeInOut' }
+                : { duration: 0.6, ease: 'easeInOut' }
+            }
+            className="w-full h-auto max-h-[245px] object-contain drop-shadow-[0_8px_18px_rgba(26,77,76,0.4)]"
+          />
+          <AnimatePresence>
+            {floatingTag && floatingTag.target === 'player' && (
+              <motion.div
+                key={floatingTag.id}
+                initial={{ opacity: 0, y: 10, scale: 0.8 }}
+                animate={{ opacity: 1, y: -32, scale: 1.15 }}
+                exit={{ opacity: 0, y: -52 }}
+                transition={{ duration: 0.7 }}
+                className="absolute top-0 font-extrabold text-xl sm:text-2xl drop-shadow-[0_2px_4px_rgba(255,255,255,0.95)]"
+                style={{ color: floatingTag.color }}
+              >
+                {floatingTag.text}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* BOTTOM-RIGHT POKÉMON PLAYER STATUS CARD */}
+        <div className="absolute bottom-3 right-3 sm:bottom-5 sm:right-5 z-20 w-[56%] max-w-[300px] rounded-2xl bg-[#faf7f0]/95 border-2 border-[#1a4d4c] p-3 shadow-xl">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-xs sm:text-sm text-[#1f2e3a] truncate">
+              {user?.displayName || 'Đạo Hữu'}
+            </span>
+            <span className="text-[10px] font-bold text-[#1a4d4c] shrink-0">
+              {user?.realm?.name || 'Ngưng Khí Kỳ'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="text-[10px] font-extrabold text-[#15803d]">HP</span>
+            <div className="flex-1 h-2.5 rounded-full bg-[#ded8c8] border border-[#b5ad98] overflow-hidden">
+              <div
+                className={`h-full transition-all duration-500 ${
+                  playerHpPct > 50 ? 'bg-emerald-500' : playerHpPct > 22 ? 'bg-amber-500' : 'bg-rose-600'
+                }`}
+                style={{ width: `${playerHpPct}%` }}
+              />
+            </div>
+          </div>
+          <div className="mt-1 flex items-center gap-2">
+            <span className="text-[10px] font-extrabold text-[#0284c7]">MP</span>
+            <div className="flex-1 h-2 rounded-full bg-[#ded8c8] overflow-hidden">
+              <div
+                className="h-full bg-sky-500 transition-all duration-400"
+                style={{ width: `${playerMp}%` }}
+              />
+            </div>
+          </div>
+          <div className="flex justify-between text-[10px] font-bold text-[#4a637d] mt-0.5">
+            <span>Lực Chiến: {combatPower.toLocaleString('vi-VN')}</span>
+            <span>{playerHp} / {playerMaxHp}</span>
+          </div>
+        </div>
+
+        {/* 60FPS CINEMATIC VFX CANVAS OVERLAY */}
         <canvas
           ref={canvasRef}
           width={W}
           height={H}
-          onMouseDown={updatePointer}
-          onMouseMove={(e) => { if (e.buttons === 1) updatePointer(e); }}
-          onMouseUp={() => { pointerMoveRef.current = null; }}
-          onMouseLeave={() => { pointerMoveRef.current = null; }}
-          onTouchStart={updatePointer}
-          onTouchMove={updatePointer}
-          onTouchEnd={() => { pointerMoveRef.current = null; }}
-          className="w-full h-full block cursor-crosshair touch-none"
+          className="absolute inset-0 w-full h-full pointer-events-none z-30"
         />
+      </motion.div>
 
-        {/* Bottom-Center Compact Xianxia Skill Bar (Signature Layout from Screenshot!) */}
-        <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 bg-[#1c1916]/90 backdrop-blur-md border border-[#8a7554] rounded-xl px-3 py-2 shadow-2xl flex flex-col gap-1.5 min-w-[290px] sm:min-w-[360px]">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="h-2 rounded-full bg-[#382522] overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-[#b91c1c] to-[#ef4444] transition-all"
-                style={{ width: `${Math.round((hud.playerHp / Math.max(1, hud.playerMaxHp)) * 100)}%` }}
-              />
-            </div>
-            <div className="h-2 rounded-full bg-[#1a2c38] overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-[#0284c7] to-[#38bdf8] transition-all"
-                style={{ width: `${hud.mp}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center gap-2">
-            {[
-              { slot: 1, keyLabel: '1', name: 'Ngũ Kiếm', cd: hud.cd1, icon: Swords, bg: 'from-[#9a3412] to-[#c2410c]' },
-              { slot: 2, keyLabel: 'Space', name: 'Độn Ảnh', cd: hud.cd2, icon: Wind, bg: 'from-[#0369a1] to-[#0284c7]' },
-              { slot: 3, keyLabel: '3', name: 'Thiên Lôi', cd: hud.cd3, icon: Zap, bg: 'from-[#a16207] to-[#ca8a04]' },
-              { slot: 4, keyLabel: '4', name: 'Vạn Kiếm', cd: hud.cd4, icon: Sparkles, bg: 'from-[#7f1d1d] to-[#b91c1c]' }
-            ].map((sk) => {
-              const Icon = sk.icon;
-              return (
-                <button
-                  key={sk.slot}
-                  onClick={() => castSkill(sk.slot)}
-                  disabled={sk.cd > 0 || hud.status !== 'playing'}
-                  className={`relative w-12 h-11 sm:w-14 sm:h-12 rounded-lg bg-gradient-to-b ${sk.bg} border border-[#d6b97d] text-[#faf7f0] flex flex-col items-center justify-center shadow cursor-pointer disabled:opacity-45`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span className="text-[9px] font-bold leading-none mt-0.5">{sk.name}</span>
-                  <span className="absolute -top-1.5 -left-1 px-1 rounded bg-[#141210] text-[8px] font-bold text-[#f4d792] border border-[#8a7554]">
-                    {sk.keyLabel}
-                  </span>
-                  {sk.cd > 0 && (
-                    <span className="absolute inset-0 bg-black/65 rounded-lg flex items-center justify-center text-xs font-bold text-amber-200">
-                      {sk.cd}s
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Victory / Defeat Overlay */}
-        {hud.status !== 'playing' && (
-          <div className="absolute inset-0 z-20 bg-[#141a1d]/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <h3
-              className={`text-4xl font-bold ${hud.status === 'victory' ? 'text-[#f4d792]' : 'text-[#fca5a5]'}`}
-              style={{ fontFamily: "'Charm', cursive" }}
-            >
-              {hud.status === 'victory' ? 'Trảm Diệt Yêu Vương Thành Công!' : 'Đạo Hữu Đã Trọng Thương!'}
-            </h3>
-            <p className="text-xs sm:text-sm text-[#e7e2d5] mt-2 max-w-md">
-              {hud.status === 'victory'
-                ? `Đã nhận thưởng Tu Vi, Đan Dược và Độ Kiếp Phù từ 【${boss?.name}】!`
-                : 'Hãy dùng phím Space (Độn Ảnh) để né Ma Châu hoặc Tẩy Tủy tăng Chiến Lực rồi tái chiến!'}
-            </p>
-            <div className="mt-5 flex gap-3">
+      {/* ==================== CLASSIC POKÉMON SPLIT COMMAND BOX ==================== */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        {/* Left: Narrative Textbox */}
+        <div className="lg:col-span-6 rounded-2xl bg-[#faf7f0] border-2 border-[#2c3b42] p-4 flex flex-col justify-between shadow-md min-h-[118px]">
+          <p className="text-sm sm:text-base font-semibold text-[#1f2e3a] leading-relaxed">
+            {battleText}
+          </p>
+          {(turn === 'victory' || turn === 'defeat') && (
+            <div className="mt-3 flex gap-2">
               <button
-                onClick={initState}
-                className="px-5 py-2.5 rounded-xl bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                onClick={resetBattle}
+                className="px-4 py-2 rounded-xl bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4" /> Tái Chiến
+                <RotateCcw className="w-3.5 h-3.5" /> Tái Chiến
               </button>
               <button
                 onClick={onExit}
-                className="px-5 py-2.5 rounded-xl bg-[#faf7f0] text-[#1f2e3a] text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#eae5d8] hover:bg-[#ded7c5] text-[#1f2e3a] text-xs font-bold cursor-pointer"
               >
                 Chọn Boss Khác
               </button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
+
+        {/* Right: 2x2 Pokémon Move Grid */}
+        <div className="lg:col-span-6 grid grid-cols-2 gap-2.5">
+          <button
+            onClick={() => handlePlayerMove('slash')}
+            disabled={turn !== 'player'}
+            className="p-3 rounded-2xl bg-[#1a4d4c] hover:bg-[#133b3a] disabled:opacity-45 text-[#faf7f0] text-left border-2 border-[#c4933b]/70 shadow transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between font-bold text-xs sm:text-sm">
+              <span className="flex items-center gap-1.5"><Swords className="w-4 h-4 text-[#f4d792]" /> Ngự Kiếm Trảm</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/25">0 MP</span>
+            </div>
+            <div className="text-[11px] text-[#d4e8e5] mt-1">Lao tới vung kiếm chém quái</div>
+          </button>
+
+          <button
+            onClick={() => handlePlayerMove('van_kiem')}
+            disabled={turn !== 'player' || playerMp < 30}
+            className="p-3 rounded-2xl bg-[#a63d2d] hover:bg-[#8d3224] disabled:opacity-45 text-[#faf7f0] text-left border-2 border-[#f4d792]/70 shadow transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between font-bold text-xs sm:text-sm">
+              <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-[#fde047]" /> Vạn Kiếm Quy Tông</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/25">30 MP</span>
+            </div>
+            <div className="text-[11px] text-[#fde2dd] mt-1">8 thanh phi kiếm liên kích cực mạnh</div>
+          </button>
+
+          <button
+            onClick={() => handlePlayerMove('thien_loi')}
+            disabled={turn !== 'player' || playerMp < 25}
+            className="p-3 rounded-2xl bg-[#9a6b15] hover:bg-[#7d5610] disabled:opacity-45 text-[#faf7f0] text-left border-2 border-[#fde047]/60 shadow transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between font-bold text-xs sm:text-sm">
+              <span className="flex items-center gap-1.5"><Zap className="w-4 h-4 text-[#fef08a]" /> Cửu Tiêu Lôi Đình</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/25">25 MP</span>
+            </div>
+            <div className="text-[11px] text-[#fef3c7] mt-1">Gọi thiên lôi giáng thẳng đầu Boss</div>
+          </button>
+
+          <button
+            onClick={() => handlePlayerMove('heal')}
+            disabled={turn !== 'player'}
+            className="p-3 rounded-2xl bg-[#275d4f] hover:bg-[#1e4a3f] disabled:opacity-45 text-[#faf7f0] text-left border-2 border-[#86efac]/60 shadow transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between font-bold text-xs sm:text-sm">
+              <span className="flex items-center gap-1.5"><Shield className="w-4 h-4 text-[#86efac]" /> Tụ Khí Hồi Phục</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/25">+35 MP</span>
+            </div>
+            <div className="text-[11px] text-[#d1fae5] mt-1">Hồi +32% HP &amp; hộ thể giảm sát thương</div>
+          </button>
+        </div>
       </div>
     </div>
   );

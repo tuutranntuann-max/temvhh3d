@@ -53635,6 +53635,32 @@
   ],
   "bosses": [
     {
+      "id": "boss_ma_lang",
+      "modelType": "hellfire_wolf",
+      "name": "Ma Lang Hỏa Thần",
+      "title": "U Minh Địa Ngục Yêu Vương",
+      "image": "/assets/thuymac/boss_ma_lang.png",
+      "minRealmId": 0,
+      "recommendedPower": 120,
+      "maxHp": 1800,
+      "attack": 48,
+      "color": "#2dd4bf",
+      "secondaryColor": "#0f766e",
+      "attackName": "Lửa Địa Ngục",
+      "skills": [
+        "hellfire_claw",
+        "hellfire_breath",
+        "lunge_bite"
+      ],
+      "description": "Thần thú Ma Lang chín đuôi rực cháy Lửa Địa Ngục thanh lam, sở hữu tuyệt kỹ Cào Lửa Địa Ngục, Thổi Lửa Địa Ngục và Lao Tới Cắn Xé.",
+      "rewards": {
+        "exp": 160,
+        "linhThach": 12,
+        "danDuoc": 2,
+        "doKiepPhu": 1
+      }
+    },
+    {
       "id": "boss_1",
       "modelType": "shadow_wolf",
       "name": "Hắc Phong Yêu Lang Vương",

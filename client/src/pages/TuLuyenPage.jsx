@@ -560,25 +560,22 @@ export default function TuLuyenPage() {
                     </div>
                   </div>
 
-                  {/* Center Panel: Full-Body Cultivator Portrait */}
+                  {/* Center Panel: Lively Animated Standing Cultivator Portrait */}
                   <div className="lg:col-span-5 flex flex-col items-center justify-between rounded-2xl bg-[#faf7f0]/88 backdrop-blur-sm border border-[#cfc4ab] p-6 shadow-sm">
                     <div className="text-center">
                       <span className="px-3 py-1 rounded-full bg-[#1a4d4c] text-[#f4e4bc] text-xs font-bold">
                         {tm.spiritRoot}
                       </span>
                     </div>
-                    <div className="relative my-4 w-56 h-72 rounded-2xl overflow-hidden border-2 border-[#c4933b]/70 shadow-xl bg-[#eae5d8]">
-                      <img
-                        src={currentSkin.image || user?.avatar || '/assets/skins/standing_default.jpg'}
+                    <div className="relative my-3 w-64 h-72 flex items-center justify-center">
+                      <div className="absolute bottom-3 w-44 h-8 rounded-full bg-[#1a4d4c]/25 blur-md" />
+                      <motion.img
+                        src="/assets/thuymac/cultivator_stand.png"
                         alt={user?.displayName || 'Tu Sĩ'}
-                        className="w-full h-full object-cover object-top"
+                        animate={{ y: [0, -7, 0], scaleY: [1, 1.025, 1] }}
+                        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                        className="relative z-10 max-h-[275px] w-auto object-contain drop-shadow-[0_10px_18px_rgba(26,77,76,0.38)]"
                       />
-                      <span
-                        className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#a63d2d] text-[#faf7f0] text-xs font-bold"
-                        style={{ fontFamily: "'Charm', cursive" }}
-                      >
-                        印
-                      </span>
                     </div>
                     <div className="w-full max-w-sm space-y-2.5">
                       <div className="text-center font-bold text-sm text-[#1f2e3a]">
@@ -821,16 +818,17 @@ export default function TuLuyenPage() {
                         </button>
                       </div>
 
-                      {/* Meditating Cultivator Medallion over the Golden Lotus Altar */}
+                      {/* Lively Animated Sitting Cultivator over the Golden Lotus Altar */}
                       <motion.div
-                        animate={{ y: [0, -7, 0] }}
-                        transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
-                        className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 rounded-full p-1 bg-gradient-to-tr from-[#c4933b] via-[#faf0c8] to-[#1a4d4c] shadow-2xl"
+                        animate={{ y: [0, -9, 0], scaleY: [1, 1.022, 1] }}
+                        transition={{ duration: 3.1, repeat: Infinity, ease: 'easeInOut' }}
+                        className="relative z-10 flex items-center justify-center"
                       >
+                        <div className="absolute -inset-4 rounded-full bg-amber-300/25 blur-2xl animate-pulse" />
                         <img
-                          src={currentSkin.image || user?.avatar || '/assets/skins/standing_default.jpg'}
-                          alt="Tu Sĩ"
-                          className="w-full h-full rounded-full object-cover object-top border-2 border-[#faf7f0]"
+                          src="/assets/thuymac/cultivator_sit.png"
+                          alt="Tu Sĩ Ngồi Thiền"
+                          className="relative z-10 max-h-[230px] sm:max-h-[270px] w-auto object-contain drop-shadow-[0_12px_22px_rgba(196,147,59,0.5)]"
                         />
                       </motion.div>
                     </div>
@@ -1135,10 +1133,10 @@ export default function TuLuyenPage() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h2 className="text-3xl font-bold text-[#1f2e3a]" style={{ fontFamily: "'Charm', cursive" }}>
-                          Bí Cảnh Trảm Yêu Vương — Đấu Trường Bát Quái
+                          Bí Cảnh Trảm Yêu Vương — Quyết Chiến Kiểu Pokémon
                         </h2>
                         <p className="text-xs text-[#5e7180]">
-                          Chọn Yêu Vương để tiến vào đấu trường Thủy Mặc 2D thời gian thực: di chuyển né Ma Châu, tung Ngự Kiếm, Độn Ảnh &amp; Vạn Kiếm Quy Tông!
+                          Chọn Yêu Vương (nổi bật <strong>Ma Lang Hỏa Thần</strong>) để vào trận đánh theo lượt: vung kiếm chém quái, Vạn Kiếm Quy Tông &amp; đón đỡ Lửa Địa Ngục!
                         </p>
                       </div>
                     </div>
