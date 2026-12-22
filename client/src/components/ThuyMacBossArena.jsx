@@ -11,6 +11,7 @@ const BOSS_POS = { x: 715, y: 185 };
 
 export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   const canvasRef = useRef(null);
+  const vfxImgsRef = useRef({});
   const vfxRef = useRef({
     particles: [],
     slashes: [],
@@ -19,7 +20,8 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
     bolts: [],
     rings: [],
     swords: [],
-    specials: [], // giant_sword, mandala, hell_domain, ten_notes, vortex, ice_prism, vines, fissure
+    sprites: [], // High-detail true-alpha painted VFX sprites (scale, rotate, fade, drop!)
+    specials: [],
     time: 0
   });
 
@@ -58,6 +60,20 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
 
   // ==================== 60FPS CANVAS VFX ENGINE (ALL 6 SECTS + BOSS HELLFIRE) ====================
   useEffect(() => {
+    const spriteMap = {
+      lac_van: '/assets/thuymac/vfx/vfx_lac_van.png',
+      bach_thao: '/assets/thuymac/vfx/vfx_bach_thao.png',
+      do_the: '/assets/thuymac/vfx/vfx_do_the.png',
+      dieu_am: '/assets/thuymac/vfx/vfx_dieu_am.png',
+      hoang_phong: '/assets/thuymac/vfx/vfx_hoang_phong.png',
+      han_bang: '/assets/thuymac/vfx/vfx_han_bang.png'
+    };
+    Object.entries(spriteMap).forEach(([k, src]) => {
+      const im = new Image();
+      im.src = src;
+      vfxImgsRef.current[k] = im;
+    });
+
     let rafId = 0;
     let last = performance.now();
 
@@ -266,7 +282,28 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
           ctx.restore();
         }
 
-        // 7. BESPOKE SECT ULTIMATE & SIGNATURE SPECIALS!
+        // 7. HIGH-DETAIL TRUE-ALPHA PAINTED VFX SPRITES (ZERO BLACK BOX!)
+        for (let i = vfx.sprites.length - 1; i >= 0; i--) {
+          const sp = vfx.sprites[i];
+          sp.life -= dt;
+          if (sp.life <= 0) { vfx.sprites.splice(i, 1); continue; }
+          const im = vfxImgsRef.current[sp.key];
+          if (!im || !im.complete || !im.naturalWidth) continue;
+          const prog = 1 - sp.life / sp.maxLife;
+          const alpha = prog < 0.18 ? prog / 0.18 : prog > 0.75 ? (1 - prog) / 0.25 : 1;
+          const scale = (sp.startScale || 0.45) + ((sp.endScale || 1.25) - (sp.startScale || 0.45)) * Math.min(1, prog * 1.45);
+          const yOff = sp.drop ? -140 * (1 - Math.min(1, prog * 2.2)) : 0;
+          const rot = (sp.rotSpeed || 0) * prog;
+          ctx.save();
+          ctx.translate(sp.x, sp.y + yOff);
+          ctx.rotate(rot);
+          ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          const sz = (sp.size || 300) * scale;
+          ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz);
+          ctx.restore();
+        }
+
+        // 8. BESPOKE SECT ULTIMATE & SIGNATURE SPECIALS!
         for (let i = vfx.specials.length - 1; i >= 0; i--) {
           const sp = vfx.specials[i];
           sp.life -= dt;
@@ -570,44 +607,44 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         }
         burstParticles(BOSS_POS.x, BOSS_POS.y, [col, '#ffffff'], 34);
       } else if (move.vfx === 'giant_cloud_sword') {
-        vfx.specials.push({ kind: 'giant_cloud_sword', x: BOSS_POS.x, y: BOSS_POS.y, life: 0.95, maxLife: 0.95 });
+        vfx.sprites.push({ key: 'lac_van', x: BOSS_POS.x, y: BOSS_POS.y - 10, size: 320, startScale: 0.75, endScale: 1.22, drop: true, life: 1.05, maxLife: 1.05 });
         vfx.rings.push({ x: BOSS_POS.x, y: BOSS_POS.y + 40, startR: 25, endR: 185, color: '#38bdf8', width: 9, life: 0.65, maxLife: 0.65 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#e0f2fe', '#38bdf8', '#fde047'], 48);
       } else if (move.vfx === 'vine_bind') {
+        vfx.sprites.push({ key: 'bach_thao', x: BOSS_POS.x, y: BOSS_POS.y + 15, size: 220, startScale: 0.5, endScale: 1.0, rotSpeed: 0.8, life: 0.8, maxLife: 0.8 });
         vfx.specials.push({ kind: 'vine_bind', x: BOSS_POS.x, y: BOSS_POS.y, life: 0.78, maxLife: 0.78 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#22c55e', '#86efac'], 26);
       } else if (move.vfx === 'rainbow_poison') {
+        vfx.sprites.push({ key: 'bach_thao', x: BOSS_POS.x, y: BOSS_POS.y, size: 260, startScale: 0.55, endScale: 1.15, rotSpeed: -1.1, life: 0.85, maxLife: 0.85 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#ef4444', '#f59e0b', '#22c55e', '#06b6d4', '#8b5cf6', '#ec4899'], 52);
         vfx.rings.push({ x: BOSS_POS.x, y: BOSS_POS.y, startR: 20, endR: 150, color: '#a855f7', width: 8, life: 0.6, maxLife: 0.6 });
       } else if (move.vfx === 'mandala_bloom') {
-        vfx.specials.push({ kind: 'mandala_bloom', x: BOSS_POS.x, y: BOSS_POS.y, life: 0.95, maxLife: 0.95 });
+        vfx.sprites.push({ key: 'bach_thao', x: BOSS_POS.x, y: BOSS_POS.y, size: 330, startScale: 0.4, endScale: 1.25, rotSpeed: 1.4, life: 1.05, maxLife: 1.05 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#10b981', '#a855f7', '#fde047'], 45);
       } else if (move.vfx === 'black_fire' || move.vfx === 'blood_clones') {
+        vfx.sprites.push({ key: 'do_the', x: BOSS_POS.x, y: BOSS_POS.y, size: 245, startScale: 0.5, endScale: 1.12, rotSpeed: 1.2, life: 0.85, maxLife: 0.85 });
         vfx.slashes.push({ kind: 'sword', x: BOSS_POS.x, y: BOSS_POS.y, angle: 0.45, radius: 115, color: '#dc2626', glow: '#000000', life: 0.55, maxLife: 0.55 });
-        vfx.slashes.push({ kind: 'sword', x: BOSS_POS.x, y: BOSS_POS.y, angle: -0.75, radius: 105, color: '#991b1b', glow: '#ef4444', life: 0.55, maxLife: 0.55 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#dc2626', '#111827', '#f97316'], 42);
       } else if (move.vfx === 'hell_lotus_domain') {
-        vfx.specials.push({ kind: 'hell_lotus_domain', x: BOSS_POS.x, y: BOSS_POS.y, life: 1.0, maxLife: 1.0 });
+        vfx.sprites.push({ key: 'do_the', x: BOSS_POS.x, y: BOSS_POS.y + 10, size: 350, startScale: 0.45, endScale: 1.3, rotSpeed: 1.8, life: 1.1, maxLife: 1.1 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#dc2626', '#f97316', '#fde047'], 52);
       } else if (move.vfx === 'sonic_wave' || move.vfx === 'illusion_spiral') {
-        for (let k = 0; k < 3; k++) {
-          setTimeout(() => {
-            vfx.rings.push({ x: BOSS_POS.x, y: BOSS_POS.y, startR: 15, endR: 155, color: k % 2 === 0 ? '#a855f7' : '#e879f9', width: 7, life: 0.5, maxLife: 0.5 });
-          }, k * 100);
-        }
+        vfx.sprites.push({ key: 'dieu_am', x: BOSS_POS.x, y: BOSS_POS.y, size: 270, startScale: 0.45, endScale: 1.2, rotSpeed: -1.5, life: 0.9, maxLife: 0.9 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#c084fc', '#f0abfc'], 32);
       } else if (move.vfx === 'ten_notes_slash') {
+        vfx.sprites.push({ key: 'dieu_am', x: BOSS_POS.x, y: BOSS_POS.y, size: 340, startScale: 0.4, endScale: 1.28, rotSpeed: 1.9, life: 1.05, maxLife: 1.05 });
         vfx.specials.push({ kind: 'ten_notes_slash', x: BOSS_POS.x, y: BOSS_POS.y, life: 0.95, maxLife: 0.95 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#d946ef', '#fde047'], 44);
       } else if (move.vfx === 'sand_tornado' || move.vfx === 'sandstorm_vortex') {
-        vfx.specials.push({ kind: 'sandstorm_vortex', x: BOSS_POS.x, y: BOSS_POS.y, life: 0.95, maxLife: 0.95 });
+        vfx.sprites.push({ key: 'hoang_phong', x: BOSS_POS.x, y: BOSS_POS.y, size: move.vfx === 'sandstorm_vortex' ? 350 : 250, startScale: 0.5, endScale: 1.25, rotSpeed: 0.4, life: 1.05, maxLife: 1.05 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#eab308', '#b45309', '#fef08a'], 46);
       } else if (move.vfx === 'earth_fissure') {
+        vfx.sprites.push({ key: 'hoang_phong', x: BOSS_POS.x, y: BOSS_POS.y + 15, size: 260, startScale: 0.5, endScale: 1.15, life: 0.85, maxLife: 0.85 });
         vfx.specials.push({ kind: 'earth_fissure', x: BOSS_POS.x, y: BOSS_POS.y, life: 0.85, maxLife: 0.85 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#92400e', '#facc15'], 36);
       } else if (move.vfx === 'ice_prison' || move.vfx === 'absolute_zero') {
-        vfx.specials.push({ kind: 'absolute_zero', x: BOSS_POS.x, y: BOSS_POS.y, life: 0.98, maxLife: 0.98 });
-        setTimeout(() => burstParticles(BOSS_POS.x, BOSS_POS.y, ['#e0f2fe', '#38bdf8', '#22d3ee'], 56), 420);
+        vfx.sprites.push({ key: 'han_bang', x: BOSS_POS.x, y: BOSS_POS.y, size: move.vfx === 'absolute_zero' ? 350 : 265, startScale: 0.45, endScale: 1.28, rotSpeed: 0.7, life: 1.08, maxLife: 1.08 });
+        setTimeout(() => burstParticles(BOSS_POS.x, BOSS_POS.y, ['#e0f2fe', '#38bdf8', '#22d3ee'], 56), 360);
       }
 
       if (dmg > 0) {
