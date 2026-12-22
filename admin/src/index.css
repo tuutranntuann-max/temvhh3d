@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+    background-color: #050814;
+    background-image:
+      radial-gradient(ellipse 70% 45% at 50% -10%, rgba(245, 158, 11, 0.12), transparent),
+      radial-gradient(ellipse 60% 40% at 90% 80%, rgba(56, 189, 248, 0.1), transparent);
+    background-attachment: fixed;
+  }
+}
+
+.admin-card {
+  background: rgba(15, 23, 42, 0.8);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}

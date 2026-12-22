@@ -1,0 +1,13 @@
+node_modules/
+client/node_modules/
+admin/node_modules/
+server/node_modules/
+client/dist/
+admin/dist/
+server/.env
+server/tunnel.log
+server/data/story-audio/*.mp3
+server/uploads/comic-*
+*.log
+.DS_Store
+Thumbs.db

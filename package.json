@@ -1,0 +1,19 @@
+{
+  "name": "tien-gioi-truyen-phim",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "server",
+    "client",
+    "admin"
+  ],
+  "scripts": {
+    "dev:server": "npm --workspace=server run dev",
+    "dev:client": "npm --workspace=client run dev",
+    "dev:admin": "npm --workspace=admin run dev",
+    "build:client": "npm --workspace=client run build",
+    "build:admin": "npm --workspace=admin run build",
+    "build": "npm --workspace=client run build && npm --workspace=admin run build",
+    "start": "node server/index.js"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Tiên Giới Các - Đọc Truyện & Xem Phim Tu Tiên",
+  "short_name": "Tiên Giới Các",
+  "description": "Siêu ứng dụng đọc truyện, xem phim hoạt hình 3D 4K tích hợp game 2D Tu Tiên Độ Kiếp & Săn Boss.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060714",
+  "theme_color": "#060714",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://api.dicebear.com/9.x/shapes/svg?seed=TienGioi",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "https://api.dicebear.com/9.x/shapes/svg?seed=TienGioi512",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

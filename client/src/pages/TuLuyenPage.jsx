@@ -1,0 +1,1366 @@
+import React, { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import confetti from 'canvas-confetti';
+import {
+  User,
+  Landmark,
+  Mountain,
+  Sparkles,
+  Backpack,
+  Swords,
+  Gem,
+  Pill,
+  ScrollText,
+  CalendarCheck,
+  Zap,
+  Trophy,
+  BookOpen,
+  Flame,
+  Compass,
+  Shield,
+  Coins,
+  CheckCircle2,
+  X,
+  RefreshCw,
+  Crown
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { apiFetch } from '../api';
+import ThuyMacSimFlow from '../components/ThuyMacSimFlow';
+import ThuyMacBossArena from '../components/ThuyMacBossArena';
+
+const DOCK_ITEMS = [
+  { id: 'nhan_vat', label: 'Nhân Vật', icon: User },
+  { id: 'tong_mon', label: 'Tông Môn', icon: Landmark },
+  { id: 'son_phong', label: 'Sơn Phong', icon: Mountain },
+  { id: 'tu_luyen', label: 'Tu Luyện', icon: Sparkles },
+  { id: 'hanh_trang', label: 'Hành Trang', icon: Backpack },
+  { id: 'lich_luyen', label: 'Lịch Luyện', icon: Swords }
+];
+
+const CULTIVATION_PATHS = [
+  'Kiếm Tu • Sát Thương',
+  'Pháp Tu • Ngũ Hành',
+  'Thể Tu • Khí Huyết',
+  'Đan Tu • Trường Sinh'
+];
+
+export default function TuLuyenPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeView, setActiveView] = useState(
+    searchParams.get('tab') === 'boss' ? 'boss' : 'son_phong'
+  );
+  const [lichLuyenOpen, setLichLuyenOpen] = useState(false);
+  const [simModeOpen, setSimModeOpen] = useState(false);
+
+  // Sub-tabs
+  const [bagTab, setBagTab] = useState('dan_duoc');
+  const [sectFilter, setSectFilter] = useState('all');
+  const [meditateBgMode, setMeditateBgMode] = useState('lotus'); // 'lotus' | 'cloud'
+  const [tuLuyenSubTab, setTuLuyenSubTab] = useState('canh_gioi');
+  const [showRankingModal, setShowRankingModal] = useState(false);
+
+  const { user, setUser, gameConfig, showToast, setAuthModalOpen, refreshContent } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [tribulationFx, setTribulationFx] = useState(false);
+
+  // Boss Battle State
+  const [activeBoss, setActiveBoss] = useState(null);
+  const [bossHp, setBossHp] = useState(0);
+  const [playerHp, setPlayerHp] = useState(100);
+  const [battleLog, setBattleLog] = useState([]);
+  const [hitFlash, setHitFlash] = useState(false);
+
+  useEffect(() => {
+    const qTab = searchParams.get('tab');
+    if (qTab === 'boss') setActiveView('boss');
+  }, [searchParams]);
+
+  const requireLogin = () => {
+    if (!user) {
+      setAuthModalOpen(true);
+      return false;
+    }
+    return true;
+  };
+
+  const skins = gameConfig?.skins || [];
+  const realms = gameConfig?.realms || [];
+  const quests = gameConfig?.quests || [];
+  const bosses = gameConfig?.bosses || [];
+  const techniques = gameConfig?.techniques || [];
+  const talents = gameConfig?.talents || [];
+  const sects = gameConfig?.sects || [];
+  const leaderboard = gameConfig?.leaderboard || [];
+
+  const currentSkin =
+    skins.find((s) => s.id === (user?.equippedSkin || 'skin_default')) || skins[0] || {};
+  const currentRealm =
+    user?.realm ||
+    realms[0] || {
+      id: 0,
+      name: 'Ngưng Khí Kỳ',
+      expRequired: 100,
+      itemsRequired: { linhThach: 10, danDuoc: 1, doKiepPhu: 0 }
+    };
+  const nextRealm = user?.nextRealm || realms[(currentRealm.id || 0) + 1] || null;
+
+  const tm = user?.thuyMac || {
+    spiritRoot: 'Thiên Kiếm Linh Căn',
+    age: 18,
+    maxAge: 120,
+    reincarnations: 0,
+    path: 'Kiếm Tu • Sát Thương',
+    sectId: null,
+    activeTalentId: null,
+    towerFloor: 1,
+    stats: { canCot: 12, ngoTinh: 12, khiVan: 12, tamCanh: 12 },
+    elements: { kim: 30, moc: 10, thuy: 10, hoa: 10, tho: 10, bang: 5, loi: 15, phong: 30 },
+    techniques: [],
+    unlockedTalents: [],
+    activeEvent: null,
+    simRun: null,
+    logs: []
+  };
+
+  const currentSect = sects.find((s) => s.id === tm.sectId) || null;
+  const currentTalent = talents.find((t) => t.id === tm.activeTalentId) || null;
+
+  const linhThach = user?.items?.linhThach || 0;
+  const danDuoc = user?.items?.danDuoc || 0;
+  const doKiepPhu = user?.items?.doKiepPhu || 0;
+  const expPct = nextRealm
+    ? Math.min(100, Math.round(((user?.exp || 0) / Math.max(1, nextRealm.expRequired)) * 100))
+    : 100;
+  const reqItems = nextRealm?.itemsRequired || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+  const canBreakthrough =
+    Boolean(user && nextRealm) &&
+    (user.exp || 0) >= nextRealm.expRequired &&
+    linhThach >= (reqItems.linhThach || 0) &&
+    danDuoc >= (reqItems.danDuoc || 0) &&
+    doKiepPhu >= (reqItems.doKiepPhu || 0);
+
+  // ==================== API HANDLERS ====================
+  const callGameApi = async (endpoint, body = {}, onSuccess) => {
+    if (!requireLogin() || busy) return;
+    setBusy(true);
+    try {
+      const data = await apiFetch(endpoint, {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
+      if (data.user) setUser(data.user);
+      if (data.message) showToast(data.message);
+      if (onSuccess) onSuccess(data);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBreakthrough = async () => {
+    if (!requireLogin() || busy) return;
+    setBusy(true);
+    setTribulationFx(true);
+    try {
+      await new Promise((r) => setTimeout(r, 900));
+      const data = await apiFetch('/api/game/breakthrough', { method: 'POST' });
+      setUser(data.user);
+      showToast(data.message);
+      confetti({ particleCount: 95, spread: 80, origin: { y: 0.6 } });
+      refreshContent?.();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setTribulationFx(false);
+      setBusy(false);
+    }
+  };
+
+  const cyclePath = () => {
+    const idx = CULTIVATION_PATHS.indexOf(tm.path);
+    const nextPath = CULTIVATION_PATHS[(idx + 1) % CULTIVATION_PATHS.length];
+    callGameApi('/api/game/thuymac/path', { path: nextPath });
+  };
+
+  // Boss Fight
+  const startBossFight = (boss) => {
+    if (!requireLogin()) return;
+    setActiveBoss(boss);
+    setBossHp(boss.maxHp || 1000);
+    setPlayerHp(100);
+    setBattleLog([`Tiến vào Bí Cảnh khiêu chiến 【${boss.name}】 (Khí Huyết: ${(boss.maxHp || 1000).toLocaleString('vi-VN')}).`]);
+  };
+
+  const strikeBoss = async (skillType) => {
+    if (!activeBoss || busy) return;
+    const power = Math.max(120, user?.combatPower || 150);
+    const mult = skillType === 'ultimate' ? 2.1 : skillType === 'sword' ? 1.45 : 1.0;
+    const dmg = Math.round(power * mult * (0.9 + Math.random() * 0.25));
+    const nextBossHp = Math.max(0, bossHp - dmg);
+    setHitFlash(true);
+    setTimeout(() => setHitFlash(false), 240);
+    setBossHp(nextBossHp);
+
+    const skillLabel =
+      skillType === 'ultimate' ? 'Ngọc Bích Thiên Kiếm' : skillType === 'sword' ? 'Ngự Kiếm Trảm' : 'Chưởng Phong';
+
+    if (nextBossHp <= 0) {
+      setBattleLog((prev) => [`✨ Tung 【${skillLabel}】 gây ${dmg.toLocaleString('vi-VN')} sát thương! Yêu Vương đã bị trảm diệt!`, ...prev.slice(0, 8)]);
+      await callGameApi('/api/game/boss/victory', { bossId: activeBoss.id }, () => {
+        confetti({ particleCount: 65, spread: 70, origin: { y: 0.65 } });
+      });
+      return;
+    }
+
+    const bossCounter = Math.max(5, Math.min(22, Math.round(14 - (tm.stats?.canCot || 12) * 0.12)));
+    const nextPlayerHp = Math.max(0, playerHp - bossCounter);
+    setPlayerHp(nextPlayerHp);
+    setBattleLog((prev) => [
+      `⚔️ Tung 【${skillLabel}】 gây ${dmg.toLocaleString('vi-VN')} sát thương • Yêu Vương phản kích -${bossCounter}% khí huyết.`,
+      ...prev.slice(0, 8)
+    ]);
+  };
+
+  const handleDockClick = (id) => {
+    if (id === 'lich_luyen') {
+      setLichLuyenOpen((prev) => !prev);
+      return;
+    }
+    setLichLuyenOpen(false);
+    setSimModeOpen(false);
+    setActiveView(id);
+    if (searchParams.get('tab')) setSearchParams({});
+  };
+
+  return (
+    <div
+      className="relative rounded-3xl overflow-hidden border border-[#b9c4be] shadow-2xl text-[#1f2e3a] min-h-[760px] flex flex-col"
+      style={{
+        backgroundColor: '#f2efe6',
+        fontFamily: "'Literata', 'Noto Serif', Georgia, serif"
+      }}
+    >
+      {/* Thunder Tribulation Overlay */}
+      <AnimatePresence>
+        {tribulationFx && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 0.92, 0.3, 0.95, 0] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.9 }}
+            className="fixed inset-0 z-50 bg-[#102629]/85 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none"
+          >
+            <Zap className="w-20 h-20 text-amber-300 animate-bounce" />
+            <p
+              className="mt-4 text-4xl text-[#faf7f0] tracking-wider"
+              style={{ fontFamily: "'Charm', cursive" }}
+            >
+              Thiên Kiếp Giáng Lâm • Phi Thăng Độ Kiếp
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ==================== TOP GLASS INK-WASH BAR ==================== */}
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-[#f7f4ec]/90 backdrop-blur-md border-b border-[#d2c9b6]">
+        <div className="flex items-center gap-3">
+          <div
+            className="w-9 h-9 rounded-full bg-gradient-to-br from-[#1a4d4c] to-[#113133] text-[#f4e4bc] flex items-center justify-center font-bold text-lg shadow border border-[#c4933b]"
+            style={{ fontFamily: "'Charm', cursive" }}
+          >
+            仙
+          </div>
+          <div>
+            <div className="font-bold text-sm text-[#1f2e3a] leading-tight">
+              {user?.displayName || 'Đạo Hữu Vô Danh'}
+            </div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#1a4d4c]">
+              {currentRealm.name} • {currentSect ? currentSect.name : 'Tán Tu'}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#faf7f0] border border-[#d6ccb6] text-xs font-bold text-[#8f6310] shadow-sm">
+            <Gem className="w-3.5 h-3.5 text-[#c4933b]" />
+            <span>Ngân Khố:</span>
+            <span>{linhThach.toLocaleString('vi-VN')} Linh Thạch</span>
+          </div>
+          <button
+            onClick={() => callGameApi('/api/game/checkin')}
+            disabled={busy}
+            className="px-3 py-1.5 rounded-xl bg-[#1a4d4c] hover:bg-[#133b3a] text-[#faf7f0] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+          >
+            <CalendarCheck className="w-3.5 h-3.5" /> Điểm Danh
+          </button>
+          <button
+            onClick={() => setShowRankingModal(true)}
+            className="px-3 py-1.5 rounded-xl bg-[#faf7f0] hover:bg-[#eae5d8] border border-[#cfc4ab] text-[#1f2e3a] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Trophy className="w-3.5 h-3.5 text-[#c4933b]" /> Tiên Bảng &amp; NV
+          </button>
+          <Link
+            to="/vip"
+            className="px-3 py-1.5 rounded-xl bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] text-xs font-bold flex items-center gap-1"
+          >
+            <Coins className="w-3.5 h-3.5" /> + Nạp
+          </Link>
+        </div>
+      </div>
+
+      {/* ==================== MAIN SCENE STAGE ==================== */}
+      <div className="relative flex-1 flex flex-col">
+        {/* Login Banner if guest */}
+        {!user && (
+          <div className="relative z-20 mx-4 sm:mx-6 mt-4 p-4 rounded-2xl bg-[#faf7f0]/95 border border-[#c4933b] flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
+            <div className="text-xs sm:text-sm text-[#1f2e3a]">
+              <strong>Chào mừng Đạo Hữu đến với Thủy Mặc Tiên Đồ TEMV!</strong> Đăng nhập để lưu Luân Hồi, bái nhập Tông Môn và dùng Linh Thạch tu tiên.
+            </div>
+            <button
+              onClick={() => setAuthModalOpen(true)}
+              className="px-4 py-2 rounded-xl bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] text-xs font-bold shrink-0 cursor-pointer"
+            >
+              Đăng Nhập Ngay
+            </button>
+          </div>
+        )}
+
+        {/* ========== SIMULATION 3-STEP MODE OVERLAY ========== */}
+        {simModeOpen ? (
+          <div className="relative flex-1 p-4 sm:p-6 pb-28">
+            <img
+              src="/assets/thuymac/son_phong_bg.jpg"
+              alt="bg"
+              className="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none"
+            />
+            <div className="relative z-10">
+              <ThuyMacSimFlow
+                user={user}
+                tm={tm}
+                talents={talents}
+                busy={busy}
+                onStartSim={(points, talentId) =>
+                  callGameApi('/api/game/thuymac/sim/start', { points, talentId })
+                }
+                onChooseSim={(choiceId) =>
+                  callGameApi('/api/game/thuymac/sim/choose', { choiceId })
+                }
+                onNextSim={() => callGameApi('/api/game/thuymac/sim/next', {})}
+                onFinishSim={() =>
+                  callGameApi('/api/game/thuymac/sim/finish', {}, () => {
+                    confetti({ particleCount: 70, spread: 75, origin: { y: 0.6 } });
+                    setSimModeOpen(false);
+                  })
+                }
+                onClose={() => setSimModeOpen(false)}
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* ========== 1. SƠN PHONG (PANORAMIC MOUNTAIN WORLD HUB) ========== */}
+            {activeView === 'son_phong' && (
+              <div className="relative flex-1 min-h-[640px] overflow-hidden flex flex-col justify-between p-4 sm:p-8 pb-28">
+                <img
+                  src="/assets/thuymac/son_phong_bg.jpg"
+                  alt="Sơn Phong Thủy Mặc"
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-[#f4f1ea]/20 via-transparent to-[#0f2424]/45 pointer-events-none" />
+
+                {/* Top Calligraphy Scroll: Nhập Mộng Khai Mở Luân Hồi */}
+                <motion.div
+                  initial={{ opacity: 0, y: -14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="relative z-10 mx-auto mt-2 flex flex-col items-center"
+                >
+                  <div className="relative px-8 sm:px-14 py-5 rounded-xl bg-[#faf5e8]/92 backdrop-blur-sm border-y-4 border-x-8 border-[#3b2d22] shadow-2xl text-center">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#1a4d4c]">
+                      Thủy Mặc Ngọc Bích • Phàm Nhân Lưu
+                    </div>
+                    <h1
+                      className="text-3xl sm:text-5xl font-bold text-[#1f2e3a] leading-tight mt-0.5"
+                      style={{ fontFamily: "'Charm', cursive" }}
+                    >
+                      Nhập Mộng • Khai Mở Luân Hồi
+                    </h1>
+                  </div>
+                  <button
+                    onClick={() => {
+                      if (!requireLogin()) return;
+                      setSimModeOpen(true);
+                    }}
+                    className="mt-3 px-7 py-2.5 rounded-lg bg-[#a63d2d] hover:bg-[#8c3123] text-[#faf7f0] font-bold text-sm shadow-xl border border-[#f2d6a2]/60 transition transform hover:scale-105 cursor-pointer"
+                  >
+                    {tm.simRun ? 'Tiếp Tục Mô Phỏng Đang Chơi →' : 'Bắt Đầu Mô Phỏng'}
+                  </button>
+                </motion.div>
+
+                {/* Interactive Floating Mountain Medallions */}
+                <div className="relative z-10 my-auto grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto w-full pt-8">
+                  {[
+                    {
+                      label: 'Thiên Cơ (Kỳ Ngộ)',
+                      sub: '5 Linh Thạch',
+                      icon: Compass,
+                      onClick: () => callGameApi('/api/game/thuymac/adventure')
+                    },
+                    {
+                      label: 'Tụ Linh Trận',
+                      sub: 'x3 Tu Vi • 10 💎',
+                      icon: Flame,
+                      onClick: () => callGameApi('/api/game/thuymac/train', { mode: 'array' })
+                    },
+                    {
+                      label: 'Luyện Đan Phòng',
+                      sub: 'Luyện Đan & Phù',
+                      icon: Pill,
+                      onClick: () => {
+                        setActiveView('hanh_trang');
+                        setBagTab('luyen_dan');
+                      }
+                    },
+                    {
+                      label: 'Trận Đài (Boss)',
+                      sub: 'Trảm Yêu Vương',
+                      icon: Swords,
+                      onClick: () => setActiveView('boss')
+                    }
+                  ].map((node, i) => {
+                    const Icon = node.icon;
+                    return (
+                      <motion.button
+                        key={node.label}
+                        whileHover={{ y: -6, scale: 1.04 }}
+                        onClick={node.onClick}
+                        disabled={busy}
+                        className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                        style={{ marginTop: i % 2 === 1 ? '18px' : '0px' }}
+                      >
+                        <div className="w-16 h-16 rounded-full bg-[#faf6ec]/92 border-2 border-[#c4933b] shadow-xl flex items-center justify-center text-[#1a4d4c] group-hover:bg-[#1a4d4c] group-hover:text-[#f4e4bc] transition">
+                          <Icon className="w-7 h-7" />
+                        </div>
+                        <span className="px-3 py-1 rounded-full bg-[#13292b]/82 backdrop-blur-sm text-[#faf7f0] text-xs font-bold shadow">
+                          {node.label}
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-[#faf6ec]/85 text-[#8f6310] font-bold">
+                          {node.sub}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+
+                {/* Active Kỳ Ngộ popup on Sơn Phong if triggered */}
+                {tm.activeEvent && (
+                  <div className="relative z-20 max-w-2xl mx-auto w-full rounded-2xl bg-[#faf7f0]/96 border-2 border-[#a63d2d] p-4 shadow-2xl">
+                    <div className="text-xs font-bold text-[#a63d2d] uppercase">Kỳ Ngộ Thiên Cơ</div>
+                    <h3 className="text-xl font-bold text-[#1f2e3a]" style={{ fontFamily: "'Charm', cursive" }}>
+                      {tm.activeEvent.title}
+                    </h3>
+                    <p className="text-xs text-[#4a637d] mt-1">{tm.activeEvent.subtitle}</p>
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(tm.activeEvent.choices || []).map((c) => (
+                        <button
+                          key={c.id}
+                          onClick={() => callGameApi('/api/game/thuymac/resolve', { choiceId: c.id })}
+                          disabled={busy}
+                          className="p-2.5 rounded-xl bg-[#f1ede2] hover:bg-[#e5decb] border border-[#cfc4ab] text-left text-xs cursor-pointer"
+                        >
+                          <div className="font-bold text-[#1f2e3a]">{c.label}</div>
+                          <div className="text-[11px] text-[#5e7180]">{c.hint}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ========== 2. NHÂN VẬT (CHARACTER PROFILE SHEET) ========== */}
+            {activeView === 'nhan_vat' && (
+              <div className="relative flex-1 p-4 sm:p-6 pb-28">
+                <img
+                  src="/assets/thuymac/son_phong_bg.jpg"
+                  alt="bg"
+                  className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
+                />
+                <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                  {/* Left Panel: Lục Đại Thuộc Tính + Nguyên Tố + Nền Tảng */}
+                  <div className="lg:col-span-4 space-y-4">
+                    <div className="rounded-2xl bg-[#faf7f0]/94 border border-[#cfc4ab] p-4 shadow-sm">
+                      <div className="text-xs font-bold uppercase tracking-wider text-[#1a4d4c] mb-3">
+                        Lục Đại Thuộc Tính
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        {[
+                          { label: 'Sức Mạnh', val: 12 + (tm.stats?.canCot || 12) * 3 },
+                          { label: 'Phòng Ngự', val: 10 + (tm.stats?.canCot || 12) * 2 },
+                          { label: 'Huyết Khí', val: 120 + (tm.stats?.canCot || 12) * 14 },
+                          { label: 'Thần Pháp', val: 11 + (tm.stats?.ngoTinh || 12) * 2 },
+                          { label: 'Tinh Thần', val: 14 + (tm.stats?.tamCanh || 12) * 3 },
+                          { label: 'Khí Vận', val: tm.stats?.khiVan || 12 }
+                        ].map((s) => (
+                          <div key={s.label} className="flex justify-between p-2 rounded-lg bg-[#f1ede2]">
+                            <span className="text-[#5e7180]">{s.label}</span>
+                            <strong className="text-[#1f2e3a]">{s.val}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#faf7f0]/94 border border-[#cfc4ab] p-4 shadow-sm">
+                      <div className="text-xs font-bold uppercase tracking-wider text-[#1a4d4c] mb-3">
+                        Chỉ Số Nguyên Tố
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        {Object.entries({
+                          Kim: tm.elements?.kim || 30,
+                          Mộc: tm.elements?.moc || 10,
+                          Thủy: tm.elements?.thuy || 10,
+                          Hỏa: tm.elements?.hoa || 10,
+                          Thổ: tm.elements?.tho || 10,
+                          Băng: tm.elements?.bang || 5,
+                          Lôi: tm.elements?.loi || 15,
+                          Phong: tm.elements?.phong || 30
+                        }).map(([el, val]) => (
+                          <div key={el} className="flex justify-between px-2.5 py-1.5 rounded-lg bg-[#f1ede2]">
+                            <span className="text-[#4a637d]">{el}</span>
+                            <strong className="text-[#1f2e3a]">{val}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#faf7f0]/94 border border-[#cfc4ab] p-4 shadow-sm">
+                      <div className="text-xs font-bold uppercase tracking-wider text-[#1a4d4c] mb-3">
+                        Thuộc Tính Nền Tảng &amp; Thành Tích
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                        <div className="p-2 rounded-xl bg-[#f1ede2]">
+                          <span className="text-[10px] text-[#5e7180] block">CĂN CỐT</span>
+                          <strong className="text-base text-[#1f2e3a]">{tm.stats?.canCot || 12}</strong>
+                        </div>
+                        <div className="p-2 rounded-xl bg-[#f1ede2]">
+                          <span className="text-[10px] text-[#5e7180] block">NGỘ TÍNH</span>
+                          <strong className="text-base text-[#1f2e3a]">{tm.stats?.ngoTinh || 12}</strong>
+                        </div>
+                        <div className="p-2 rounded-xl bg-[#f1ede2]">
+                          <span className="text-[10px] text-[#5e7180] block">KHÍ VẬN</span>
+                          <strong className="text-base text-[#1f2e3a]">{tm.stats?.khiVan || 12}</strong>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex justify-between text-xs text-[#4a637d]">
+                        <span>Tông Môn: <strong className="text-[#1f2e3a]">{currentSect?.name || 'Tán Tu'}</strong></span>
+                        <span>Luân Hồi: <strong className="text-[#a63d2d]">{tm.reincarnations || 0} kiếp</strong></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Center Panel: Full-Body Cultivator Portrait */}
+                  <div className="lg:col-span-5 flex flex-col items-center justify-between rounded-2xl bg-[#faf7f0]/88 backdrop-blur-sm border border-[#cfc4ab] p-6 shadow-sm">
+                    <div className="text-center">
+                      <span className="px-3 py-1 rounded-full bg-[#1a4d4c] text-[#f4e4bc] text-xs font-bold">
+                        {tm.spiritRoot}
+                      </span>
+                    </div>
+                    <div className="relative my-4 w-56 h-72 rounded-2xl overflow-hidden border-2 border-[#c4933b]/70 shadow-xl bg-[#eae5d8]">
+                      <img
+                        src={currentSkin.image || user?.avatar || '/assets/skins/standing_default.jpg'}
+                        alt={user?.displayName || 'Tu Sĩ'}
+                        className="w-full h-full object-cover object-top"
+                      />
+                      <span
+                        className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#a63d2d] text-[#faf7f0] text-xs font-bold"
+                        style={{ fontFamily: "'Charm', cursive" }}
+                      >
+                        印
+                      </span>
+                    </div>
+                    <div className="w-full max-w-sm space-y-2.5">
+                      <div className="text-center font-bold text-sm text-[#1f2e3a]">
+                        Tu Sĩ • {currentRealm.name} • Thọ Nguyên {tm.age}/{tm.maxAge} năm
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[11px] font-bold text-[#1a4d4c] mb-1">
+                          <span>Khí Huyết Bản Nguyên</span>
+                          <span>{120 + (tm.stats?.canCot || 12) * 14} / {120 + (tm.stats?.canCot || 12) * 14}</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-[#dfd8c7] overflow-hidden">
+                          <div className="h-full w-full bg-gradient-to-r from-[#1a4d4c] to-[#3f8a7d]" />
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[11px] font-bold text-[#2f6f5e] mb-1">
+                          <span>Tu Vi Đột Phá</span>
+                          <span>{expPct}%</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-[#dfd8c7] overflow-hidden">
+                          <div className="h-full bg-gradient-to-r from-[#2f6f5e] to-[#c4933b]" style={{ width: `${expPct}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Panel: Lực Chiến, Hướng Tu Luyện, Đạo Thể, Tẩy Tủy */}
+                  <div className="lg:col-span-3 space-y-4">
+                    <div className="rounded-2xl bg-[#faf7f0]/94 border border-[#cfc4ab] p-4 text-center shadow-sm">
+                      <span className="text-xs font-bold text-[#5e7180] uppercase">Lực Chiến</span>
+                      <div className="text-3xl font-bold text-[#a63d2d] mt-1">
+                        {(user?.combatPower || 100).toLocaleString('vi-VN')}
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={cyclePath}
+                      disabled={busy}
+                      className="w-full rounded-2xl bg-[#faf7f0]/94 hover:bg-[#efe9da] border border-[#cfc4ab] p-4 text-left shadow-sm transition cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between text-xs font-bold text-[#5e7180]">
+                        <span>HƯỚNG TU LUYỆN</span>
+                        <RefreshCw className="w-3.5 h-3.5 text-[#1a4d4c]" />
+                      </div>
+                      <div className="font-bold text-sm text-[#1a4d4c] mt-1">{tm.path}</div>
+                      <div className="text-[11px] text-[#6d7f88] mt-0.5">Bấm để đổi phái tu luyện</div>
+                    </button>
+
+                    <div className="rounded-2xl bg-[#faf7f0]/94 border border-[#cfc4ab] p-4 shadow-sm">
+                      <div className="text-xs font-bold text-[#5e7180]">ĐẠO THỂ HIỆN TẠI</div>
+                      <div className="font-bold text-sm text-[#8f6310] mt-1">
+                        {currentTalent ? currentTalent.name : 'Chưa Giác Ngộ (Vào Mô Phỏng)'}
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => callGameApi('/api/game/thuymac/upgrade', { action: 'tay_tuy' })}
+                      disabled={busy || linhThach < 20}
+                      className="w-full py-3 rounded-2xl bg-[#1a4d4c] hover:bg-[#133b3a] disabled:opacity-45 text-[#faf7f0] text-xs font-bold shadow cursor-pointer"
+                    >
+                      ✨ Tẩy Tủy Dịch Cốt (20 Linh Thạch)
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveView('hanh_trang');
+                        setBagTab('skin');
+                      }}
+                      className="w-full py-2.5 rounded-2xl bg-[#faf7f0] hover:bg-[#eae5d8] border border-[#cfc4ab] text-[#1f2e3a] text-xs font-bold cursor-pointer"
+                    >
+                      👘 Đổi Pháp Y (Kho Skin 2D)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ========== 3. TÔNG MÔN (SECT MAP & DIRECTORY) ========== */}
+            {activeView === 'tong_mon' && (
+              <div className="relative flex-1 p-4 sm:p-6 pb-28 space-y-6">
+                {/* Panoramic Sect Map */}
+                <div className="relative rounded-2xl overflow-hidden border border-[#c4b89d] h-64 sm:h-80 shadow-lg">
+                  <img
+                    src="/assets/thuymac/tong_mon_bg.jpg"
+                    alt="Tông Môn Thủy Mặc"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#102426]/75 via-transparent to-transparent" />
+                  <div className="absolute top-4 left-4 px-4 py-2 rounded-xl bg-[#faf7f0]/92 backdrop-blur-sm border border-[#c4933b]">
+                    <div className="text-[10px] font-bold uppercase text-[#1a4d4c]">Địa Phận Tông Môn</div>
+                    <div className="font-bold text-lg text-[#1f2e3a]" style={{ fontFamily: "'Charm', cursive" }}>
+                      {currentSect ? currentSect.name : 'Chưa Bái Nhập Tông Môn'}
+                    </div>
+                  </div>
+                  <div className="absolute bottom-4 left-4 right-4 flex flex-wrap gap-2">
+                    <button
+                      onClick={() => callGameApi('/api/game/checkin')}
+                      className="px-3.5 py-2 rounded-xl bg-[#faf7f0]/92 hover:bg-[#1a4d4c] hover:text-[#faf7f0] text-xs font-bold shadow cursor-pointer transition"
+                    >
+                      🏛️ Điểm Danh Đại Điện
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveView('hanh_trang');
+                        setBagTab('cong_phap');
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-[#faf7f0]/92 hover:bg-[#1a4d4c] hover:text-[#faf7f0] text-xs font-bold shadow cursor-pointer transition"
+                    >
+                      📚 Tàng Kinh Các
+                    </button>
+                    <button
+                      onClick={() => setActiveView('boss')}
+                      className="px-3.5 py-2 rounded-xl bg-[#a63d2d]/95 hover:bg-[#8d3224] text-[#faf7f0] text-xs font-bold shadow cursor-pointer transition"
+                    >
+                      ⚔️ Tranh Bá Đài
+                    </button>
+                  </div>
+                </div>
+
+                {/* Filter Tabs */}
+                <div className="flex flex-wrap gap-2">
+                  {['all', 'Kiếm Tông', 'Đan Tông', 'Ma Tông', 'Tiên Cung', 'Chính Đạo'].map((tag) => (
+                    <button
+                      key={tag}
+                      onClick={() => setSectFilter(tag)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        sectFilter === tag
+                          ? 'bg-[#1a4d4c] text-[#faf7f0] border-[#1a4d4c]'
+                          : 'bg-[#faf7f0] text-[#4a637d] border-[#cfc4ab] hover:bg-[#eae5d8]'
+                      }`}
+                    >
+                      {tag === 'all' ? 'Tất Cả Môn Phái' : tag}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Sect Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {sects
+                    .filter((s) => sectFilter === 'all' || s.tag === sectFilter)
+                    .map((sect) => {
+                      const joined = tm.sectId === sect.id;
+                      return (
+                        <div
+                          key={sect.id}
+                          className={`rounded-2xl border p-5 flex flex-col justify-between shadow-sm ${
+                            joined ? 'bg-[#edf5f3] border-[#1a4d4c]' : 'bg-[#faf7f0] border-[#cfc4ab]'
+                          }`}
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="text-xl font-bold text-[#1f2e3a]" style={{ fontFamily: "'Charm', cursive" }}>
+                                {sect.name}
+                              </h3>
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#e6efe9] text-[#1a4d4c] text-[11px] font-bold">
+                                {sect.tag} • {sect.alignment}
+                              </span>
+                            </div>
+                            <div className="text-xs text-[#5e7180]">
+                              Chưởng Môn: <strong className="text-[#1f2e3a]">{sect.leader}</strong> • {sect.members}
+                            </div>
+                            <div className="p-3 rounded-xl bg-[#f1ede2] text-xs text-[#1a4d4c] font-semibold">
+                              Chỉ Số Gia Trì: {sect.passiveText}
+                            </div>
+                            <div className="p-3 rounded-xl bg-[#f7f4ec] border border-[#e0d8c5] text-xs">
+                              <span className="text-[10px] font-bold uppercase text-[#8f6310]">Trấn Tông Công Pháp</span>
+                              <div className="font-bold text-[#1f2e3a] mt-0.5">{sect.manualName}</div>
+                              <p className="italic text-[#5e7180] mt-1">&ldquo;{sect.quote}&rdquo;</p>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => callGameApi('/api/game/thuymac/sect/join', { sectId: sect.id })}
+                            disabled={busy || joined}
+                            className={`mt-4 w-full py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                              joined
+                                ? 'bg-[#1a4d4c]/15 text-[#1a4d4c] cursor-default'
+                                : 'bg-[#1f3a52] hover:bg-[#162b3d] text-[#faf7f0]'
+                            }`}
+                          >
+                            {joined ? '✓ Đang Là Đệ Tử Môn Phái Này' : `→ Bái Nhập Tiên Môn (${sect.name})`}
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
+            {/* ========== 4. TU LUYỆN (GOLDEN LOTUS MEDITATION STAGE) ========== */}
+            {activeView === 'tu_luyen' && (
+              <div className="relative flex-1 p-4 sm:p-6 pb-28 space-y-5">
+                {/* Sub-tabs */}
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'canh_gioi', label: 'Cảnh Giới Tu Vi' },
+                    { id: 'dao_lich', label: 'Lịch Sử Đạo Lịch' }
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      onClick={() => setTuLuyenSubTab(st.id)}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                        tuLuyenSubTab === st.id
+                          ? 'bg-[#1f3a52] text-[#faf7f0] shadow'
+                          : 'bg-[#faf7f0] text-[#4a637d] border border-[#cfc4ab]'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+
+                {tuLuyenSubTab === 'canh_gioi' ? (
+                  <div className="rounded-3xl overflow-hidden border border-[#cfc4ab] bg-[#faf7f0] shadow-lg">
+                    {/* Panoramic Golden Lotus Stage */}
+                    <div className="relative h-64 sm:h-80 overflow-hidden flex items-center justify-center">
+                      <img
+                        src={
+                          meditateBgMode === 'lotus'
+                            ? '/assets/thuymac/meditation_stage.jpg'
+                            : '/assets/thuymac/son_phong_bg.jpg'
+                        }
+                        alt="Hào Quang Sen"
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                      <div className="absolute top-3 right-3 flex rounded-xl overflow-hidden border border-[#cfc4ab] bg-[#faf7f0]/90 text-xs font-bold shadow">
+                        <button
+                          onClick={() => setMeditateBgMode('lotus')}
+                          className={`px-3 py-1 cursor-pointer ${
+                            meditateBgMode === 'lotus' ? 'bg-[#1f3a52] text-[#faf7f0]' : 'text-[#4a637d]'
+                          }`}
+                        >
+                          Hào Quang Sen
+                        </button>
+                        <button
+                          onClick={() => setMeditateBgMode('cloud')}
+                          className={`px-3 py-1 cursor-pointer ${
+                            meditateBgMode === 'cloud' ? 'bg-[#1f3a52] text-[#faf7f0]' : 'text-[#4a637d]'
+                          }`}
+                        >
+                          Vân Mây
+                        </button>
+                      </div>
+
+                      {/* Meditating Cultivator Medallion over the Golden Lotus Altar */}
+                      <motion.div
+                        animate={{ y: [0, -7, 0] }}
+                        transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+                        className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 rounded-full p-1 bg-gradient-to-tr from-[#c4933b] via-[#faf0c8] to-[#1a4d4c] shadow-2xl"
+                      >
+                        <img
+                          src={currentSkin.image || user?.avatar || '/assets/skins/standing_default.jpg'}
+                          alt="Tu Sĩ"
+                          className="w-full h-full rounded-full object-cover object-top border-2 border-[#faf7f0]"
+                        />
+                      </motion.div>
+                    </div>
+
+                    {/* Realm Bar + Central Circular Linh Lực Tụ Trận Orb */}
+                    <div className="p-6 text-center space-y-5 bg-gradient-to-b from-[#faf7f0] to-[#f1ede2]">
+                      <div>
+                        <h2
+                          className="text-3xl sm:text-4xl font-bold text-[#1f2e3a]"
+                          style={{ fontFamily: "'Charm', cursive" }}
+                        >
+                          {currentRealm.name}
+                        </h2>
+                        <div className="max-w-md mx-auto mt-3">
+                          <div className="h-4 rounded-full bg-[#e0d9c8] border border-[#c8bfaa] overflow-hidden relative">
+                            <div
+                              className="h-full bg-gradient-to-r from-[#1a4d4c] via-[#2f8074] to-[#c4933b] transition-all duration-500"
+                              style={{ width: `${expPct}%` }}
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-[#1f2e3a]">
+                              Linh Lực: {(user?.exp || 0).toLocaleString('vi-VN')} /{' '}
+                              {nextRealm ? nextRealm.expRequired.toLocaleString('vi-VN') : 'MAX'}
+                            </span>
+                          </div>
+                          {nextRealm && (
+                            <p className="text-xs text-[#5e7180] mt-2">
+                              Đột phá <strong>{nextRealm.name}</strong> cần {reqItems.linhThach || 0} Linh Thạch, {reqItems.danDuoc || 0} Đan Dược
+                              {reqItems.doKiepPhu ? `, ${reqItems.doKiepPhu} Độ Kiếp Phù` : ''}.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Signature Center Orb + Side Action Buttons */}
+                      <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+                        <button
+                          onClick={() => callGameApi('/api/game/use-pill')}
+                          disabled={busy || danDuoc <= 0}
+                          className="px-4 py-2.5 rounded-xl bg-[#4a5d66] hover:bg-[#384850] disabled:opacity-45 text-[#faf7f0] text-xs font-bold shadow cursor-pointer"
+                        >
+                          Cắn Đan Dược ({danDuoc})
+                        </button>
+
+                        <motion.button
+                          whileTap={{ scale: 0.94 }}
+                          onClick={() => callGameApi('/api/game/thuymac/train', { mode: 'normal' })}
+                          disabled={busy}
+                          className="w-28 h-28 rounded-full bg-gradient-to-b from-[#faf7f0] to-[#dfd9c7] border-4 border-[#1a4d4c] shadow-xl flex flex-col items-center justify-center hover:border-[#c4933b] transition cursor-pointer"
+                        >
+                          <span className="text-xs font-bold text-[#1a4d4c]">Bế Quan</span>
+                          <span className="text-[11px] text-[#5e7180]">+1 Năm Tu Vi</span>
+                          <span className="text-[10px] font-bold text-[#2f6f5e] mt-0.5">Miễn Phí</span>
+                        </motion.button>
+
+                        <motion.button
+                          whileTap={{ scale: 0.94 }}
+                          onClick={() => callGameApi('/api/game/thuymac/train', { mode: 'array' })}
+                          disabled={busy || linhThach < 10}
+                          className="w-28 h-28 rounded-full bg-gradient-to-b from-[#fdf6e2] to-[#ead8ad] border-4 border-[#c4933b] shadow-xl flex flex-col items-center justify-center disabled:opacity-45 cursor-pointer"
+                        >
+                          <span className="text-xs font-bold text-[#8f6310]">Tụ Linh Trận</span>
+                          <span className="text-[11px] text-[#5e420b]">x3 Tốc Độ</span>
+                          <span className="text-[10px] font-bold text-[#a63d2d] mt-0.5">10 Linh Thạch</span>
+                        </motion.button>
+
+                        <button
+                          onClick={handleBreakthrough}
+                          disabled={busy || !canBreakthrough}
+                          className={`px-5 py-2.5 rounded-xl text-xs font-bold shadow transition cursor-pointer ${
+                            canBreakthrough
+                              ? 'bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] animate-pulse'
+                              : 'bg-[#d5cfc0] text-[#78848c] cursor-not-allowed'
+                          }`}
+                        >
+                          ⚡ Độ Kiếp Phi Thăng
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-5 space-y-2.5 max-h-[460px] overflow-y-auto">
+                    {(tm.logs || []).length === 0 ? (
+                      <p className="text-xs text-[#687885] text-center py-8">Chưa có ghi chép tu luyện nào.</p>
+                    ) : (
+                      (tm.logs || []).map((l) => (
+                        <div key={l.id} className="p-3 rounded-xl bg-[#f4f1ea] border border-[#e0d9c8] text-xs">
+                          <span className="px-2 py-0.5 rounded bg-[#1a4d4c] text-[#faf7f0] font-bold mr-2">
+                            Năm {l.year}
+                          </span>
+                          {l.text}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ========== 5. HÀNH TRANG (TREASURY, ALCHEMY, MANUALS, SKINS) ========== */}
+            {activeView === 'hanh_trang' && (
+              <div className="relative flex-1 p-4 sm:p-6 pb-28 space-y-5">
+                <div className="rounded-2xl bg-[#1a4d4c] text-[#faf7f0] p-4 flex flex-wrap items-center justify-between gap-3 shadow">
+                  <div>
+                    <h2 className="text-2xl font-bold" style={{ fontFamily: "'Charm', cursive" }}>
+                      Thanh Vân Phong • Tàng Bảo &amp; Hành Trang
+                    </h2>
+                    <p className="text-xs text-[#d6e6e3]">
+                      Luyện đan, chế phù, lĩnh ngộ công pháp và trang bị Pháp Y 2D bằng Linh Thạch.
+                    </p>
+                  </div>
+                  <div className="flex gap-3 text-xs font-bold">
+                    <span>💎 {linhThach.toLocaleString('vi-VN')}</span>
+                    <span>🧪 {danDuoc} Đan</span>
+                    <span>📜 {doKiepPhu} Phù</span>
+                  </div>
+                </div>
+
+                {/* Bag Category Tabs */}
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'dan_duoc', label: 'Đan Dược & Vật Phẩm' },
+                    { id: 'luyen_dan', label: 'Luyện Đan & Chế Phù' },
+                    { id: 'cong_phap', label: 'Tàng Kinh Các (Công Pháp)' },
+                    { id: 'skin', label: 'Tàng Bảo Các (Skin 2D)' }
+                  ].map((bt) => (
+                    <button
+                      key={bt.id}
+                      onClick={() => setBagTab(bt.id)}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        bagTab === bt.id
+                          ? 'bg-[#1f3a52] text-[#faf7f0] border-[#1f3a52]'
+                          : 'bg-[#faf7f0] text-[#4a637d] border-[#cfc4ab]'
+                      }`}
+                    >
+                      {bt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {bagTab === 'dan_duoc' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-5 space-y-2">
+                      <div className="font-bold text-base text-[#1a4d4c]">💎 Linh Thạch ({linhThach.toLocaleString('vi-VN')})</div>
+                      <p className="text-xs text-[#5e7180]">Tiền tệ linh khí tối cao của TEMV, dùng cho Tụ Linh Trận, Luyện Đan, Công Pháp &amp; Mô Phỏng.</p>
+                    </div>
+                    <div className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-5 space-y-3">
+                      <div className="font-bold text-base text-[#2f6f5e]">🧪 Tụ Khí Đan ({danDuoc} viên)</div>
+                      <p className="text-xs text-[#5e7180]">Phục dụng lập tức gia tăng lượng lớn Tu Vi hoặc tích trữ để Độ Kiếp.</p>
+                      <button
+                        onClick={() => callGameApi('/api/game/use-pill')}
+                        disabled={busy || danDuoc <= 0}
+                        className="w-full py-2 rounded-xl bg-[#2f6f5e] text-[#faf7f0] text-xs font-bold disabled:opacity-45 cursor-pointer"
+                      >
+                        Phục Dụng Ngay
+                      </button>
+                    </div>
+                    <div className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-5 space-y-2">
+                      <div className="font-bold text-base text-[#a63d2d]">📜 Độ Kiếp Phù ({doKiepPhu} lá)</div>
+                      <p className="text-xs text-[#5e7180]">Bùa hộ thân thượng cổ giúp chống đỡ Thiên Lôi khi đột phá đại cảnh giới.</p>
+                    </div>
+                  </div>
+                )}
+
+                {bagTab === 'luyen_dan' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {[
+                      { action: 'tay_tuy', title: 'Tẩy Tủy Dịch Cốt', cost: 20, desc: '+2 Căn Cốt, +2 Ngộ Tính, +1 Khí Vận, +2 Tâm Cảnh.' },
+                      { action: 'craft_dan', title: 'Luyện Tụ Khí Đan', cost: 30, desc: 'Thu hoạch +1~2 Đan Dược theo Ngộ Tính.' },
+                      { action: 'extend_life', title: 'Thọ Nguyên Đan', cost: 40, desc: 'Tăng giới hạn Thọ Nguyên thêm +30 năm.' },
+                      { action: 'craft_phu', title: 'Vẽ Độ Kiếp Phù', cost: 60, desc: 'Chế tạo +1 Độ Kiếp Phù hộ thân độ kiếp.' }
+                    ].map((it) => (
+                      <div key={it.action} className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-4 flex flex-col justify-between">
+                        <div>
+                          <div className="font-bold text-sm text-[#1f2e3a]">{it.title}</div>
+                          <p className="text-xs text-[#5e7180] mt-1">{it.desc}</p>
+                        </div>
+                        <button
+                          onClick={() => callGameApi('/api/game/thuymac/upgrade', { action: it.action })}
+                          disabled={busy || linhThach < it.cost}
+                          className="mt-4 w-full py-2 rounded-xl bg-[#1a4d4c] hover:bg-[#133b3a] disabled:opacity-45 text-[#faf7f0] text-xs font-bold cursor-pointer"
+                        >
+                          Chế Tạo • {it.cost} Linh Thạch
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {bagTab === 'cong_phap' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {techniques.map((tech) => {
+                      const learned = (tm.techniques || []).includes(tech.id);
+                      return (
+                        <div
+                          key={tech.id}
+                          className={`rounded-2xl border p-4 flex flex-col justify-between ${
+                            learned ? 'bg-[#edf5f3] border-[#1a4d4c]' : 'bg-[#faf7f0] border-[#cfc4ab]'
+                          }`}
+                        >
+                          <div>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#eae5d8] text-[#4a637d]">
+                              {tech.tier}
+                            </span>
+                            <h3 className="text-2xl font-bold text-[#1f2e3a] mt-1" style={{ fontFamily: "'Charm', cursive" }}>
+                              {tech.name}
+                            </h3>
+                            <p className="text-xs text-[#5e7180] mt-1">{tech.desc}</p>
+                            <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold text-[#1a4d4c]">
+                              <span>+{tech.expBonusPct}% Tu Vi</span> • <span>+{tech.bonusPower} Lực Chiến</span>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() =>
+                              callGameApi('/api/game/thuymac/upgrade', { action: 'learn_technique', techniqueId: tech.id }, () =>
+                                confetti({ particleCount: 45, spread: 60 })
+                              )
+                            }
+                            disabled={busy || learned || linhThach < tech.cost}
+                            className={`mt-4 w-full py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                              learned
+                                ? 'bg-[#1a4d4c]/15 text-[#1a4d4c]'
+                                : 'bg-[#a63d2d] hover:bg-[#8d3224] disabled:opacity-45 text-[#faf7f0]'
+                            }`}
+                          >
+                            {learned ? '✓ Đã Lĩnh Ngộ' : `Lĩnh Ngộ • ${tech.cost} Linh Thạch`}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {bagTab === 'skin' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {skins.map((skin) => {
+                      const owned = (user?.ownedSkins || ['skin_default']).includes(skin.id);
+                      const equipped = (user?.equippedSkin || 'skin_default') === skin.id;
+                      return (
+                        <div key={skin.id} className="rounded-2xl overflow-hidden bg-[#faf7f0] border border-[#cfc4ab] flex flex-col justify-between">
+                          <div>
+                            <div className="h-44 bg-[#eae5d8] relative overflow-hidden">
+                              <img
+                                src={skin.image || '/assets/skins/standing_default.jpg'}
+                                alt={skin.name}
+                                className="w-full h-full object-cover object-top"
+                              />
+                              <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#1a4d4c]/90 text-[#faf7f0] text-[10px] font-bold">
+                                +{skin.bonusPower || 0} Lực
+                              </span>
+                            </div>
+                            <div className="p-3">
+                              <div className="font-bold text-sm text-[#1f2e3a]">{skin.name}</div>
+                            </div>
+                          </div>
+                          <div className="px-3 pb-3">
+                            {equipped ? (
+                              <div className="w-full py-2 rounded-xl bg-[#1a4d4c]/15 text-[#1a4d4c] text-xs font-bold text-center">
+                                ✓ Đang Mặc
+                              </div>
+                            ) : owned ? (
+                              <button
+                                onClick={() => callGameApi('/api/game/skins/equip', { skinId: skin.id })}
+                                className="w-full py-2 rounded-xl bg-[#1f3a52] text-[#faf7f0] text-xs font-bold cursor-pointer"
+                              >
+                                Trang Bị
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => callGameApi('/api/game/skins/buy', { skinId: skin.id })}
+                                disabled={busy || linhThach < (skin.priceLinhThach || 0)}
+                                className="w-full py-2 rounded-xl bg-[#a63d2d] disabled:opacity-45 text-[#faf7f0] text-xs font-bold cursor-pointer"
+                              >
+                                Mua • {skin.priceLinhThach || 0} Linh Thạch
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ========== 6. BÍ CẢNH BOSS ARENA (REAL-TIME 60FPS QUỶ CỐC BÁT HOANG) ========== */}
+            {activeView === 'boss' && (
+              <div className="relative flex-1 p-4 sm:p-6 pb-28">
+                {activeBoss ? (
+                  <ThuyMacBossArena
+                    boss={activeBoss}
+                    user={user}
+                    skinImage={currentSkin.image || user?.avatar}
+                    onVictory={(defeatedBoss) => {
+                      callGameApi('/api/game/boss/victory', { bossId: defeatedBoss.id }, () => {
+                        confetti({ particleCount: 75, spread: 75, origin: { y: 0.6 } });
+                      });
+                    }}
+                    onExit={() => setActiveBoss(null)}
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-3xl font-bold text-[#1f2e3a]" style={{ fontFamily: "'Charm', cursive" }}>
+                          Bí Cảnh Trảm Yêu Vương — Đấu Trường Bát Quái
+                        </h2>
+                        <p className="text-xs text-[#5e7180]">
+                          Chọn Yêu Vương để tiến vào đấu trường Thủy Mặc 2D thời gian thực: di chuyển né Ma Châu, tung Ngự Kiếm, Độn Ảnh &amp; Vạn Kiếm Quy Tông!
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {bosses.map((b) => (
+                        <div
+                          key={b.id}
+                          className="rounded-2xl overflow-hidden bg-[#faf7f0] border border-[#cfc4ab] shadow-sm flex flex-col justify-between"
+                        >
+                          <div>
+                            <div className="h-36 bg-[#eae5d8] relative overflow-hidden">
+                              <img
+                                src={b.image || '/assets/thuymac/boss_arena_bg.jpg'}
+                                alt={b.name}
+                                className="w-full h-full object-cover"
+                              />
+                              <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#a63d2d] text-[#faf7f0] text-[10px] font-bold">
+                                HP: {((b.maxHp || 2000) * 2).toLocaleString('vi-VN')}
+                              </span>
+                            </div>
+                            <div className="p-4">
+                              <div className="font-bold text-base text-[#1f2e3a]">{b.name}</div>
+                              <div className="text-xs text-[#5e7180] mt-1">
+                                Thưởng: +{b.rewards?.exp || 0} Tu Vi • +{b.rewards?.danDuoc || 0} Đan Dược
+                                {b.rewards?.doKiepPhu ? ` • +${b.rewards.doKiepPhu} Độ Kiếp Phù` : ''}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="px-4 pb-4">
+                            <button
+                              onClick={() => {
+                                if (!requireLogin()) return;
+                                setActiveBoss(b);
+                              }}
+                              className="w-full py-2.5 rounded-xl bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] text-xs font-bold shadow cursor-pointer"
+                            >
+                              ⚔️ Tiến Vào Đấu Trường Bát Quái
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ==================== LỊCH LUYỆN POPUP MENU (LIKE SCREENSHOT 13) ==================== */}
+        <AnimatePresence>
+          {lichLuyenOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: 18, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.95 }}
+              className="absolute bottom-24 right-4 sm:right-12 z-30 w-60 space-y-2"
+            >
+              {[
+                { label: `Trấn Yêu Tháp (Tầng ${tm.towerFloor || 1})`, sub: '5 💎', onClick: () => callGameApi('/api/game/thuymac/expedition', { type: 'tran_yeu_thap' }) },
+                { label: 'Bí Cảnh Yêu Vương', sub: 'Đánh Boss', onClick: () => { setLichLuyenOpen(false); setSimModeOpen(false); setActiveView('boss'); } },
+                { label: 'Đẩy Lùi Thú Triều', sub: '5 💎 • Đan', onClick: () => callGameApi('/api/game/thuymac/expedition', { type: 'thu_trieu' }) },
+                { label: 'Hộ Tống Tiêu Cục', sub: '5 💎 • Linh Thạch', onClick: () => callGameApi('/api/game/thuymac/expedition', { type: 'ho_tong' }) },
+                { label: 'Thí Luyện Khí', sub: '5 💎 • Thuộc Tính', onClick: () => callGameApi('/api/game/thuymac/expedition', { type: 'thi_luyen_khi' }) }
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  onClick={() => {
+                    item.onClick();
+                    setLichLuyenOpen(false);
+                  }}
+                  className="w-full px-4 py-2.5 rounded-full bg-[#1a2c38]/95 hover:bg-[#1a4d4c] border border-[#c4933b]/70 text-[#faf7f0] text-xs font-bold flex items-center justify-between shadow-xl transition cursor-pointer"
+                >
+                  <span>{item.label}</span>
+                  <span className="text-[10px] text-[#f4d792]">{item.sub}</span>
+                </button>
+              ))}
+              <button
+                onClick={() => setLichLuyenOpen(false)}
+                className="w-full px-4 py-2 rounded-full bg-[#2b3740]/95 text-[#d7dfe4] text-xs font-bold flex items-center justify-center gap-1 shadow-xl cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" /> Đóng
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ==================== BOTTOM 6-MEDALLION CIRCULAR DOCK ==================== */}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 sm:gap-4 px-3 sm:px-5 py-2 rounded-full bg-[#faf6ec]/92 backdrop-blur-md border border-[#c8bd9f] shadow-2xl">
+          {DOCK_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active =
+              (item.id === 'lich_luyen' && lichLuyenOpen) ||
+              (!simModeOpen && activeView === item.id);
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleDockClick(item.id)}
+                className="flex flex-col items-center gap-0.5 group cursor-pointer"
+              >
+                <div
+                  className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center border-2 transition shadow ${
+                    active
+                      ? 'bg-[#1a4d4c] text-[#f4e4bc] border-[#c4933b] scale-110'
+                      : 'bg-[#f1ede2] text-[#24303c] border-[#cfc4ab] group-hover:border-[#1a4d4c]'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                </div>
+                <span
+                  className={`text-[10px] sm:text-[11px] font-bold ${
+                    active ? 'text-[#a63d2d]' : 'text-[#24303c]'
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ==================== TIÊN BẢNG & NHIỆM VỤ MODAL ==================== */}
+      <AnimatePresence>
+        {showRankingModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setShowRankingModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 12 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-4xl max-h-[85vh] overflow-y-auto rounded-3xl bg-[#faf7f0] border-2 border-[#c4933b] p-6 text-[#1f2e3a] shadow-2xl space-y-6"
+            >
+              <div className="flex items-center justify-between border-b border-[#e0d8c5] pb-3">
+                <h2 className="text-3xl font-bold text-[#1a4d4c]" style={{ fontFamily: "'Charm', cursive" }}>
+                  Tiên Bảng &amp; Nhiệm Vụ Linh Thạch
+                </h2>
+                <button
+                  onClick={() => setShowRankingModal(false)}
+                  className="p-2 rounded-full bg-[#eae5d8] hover:bg-[#ded7c5] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* Quests */}
+                <div className="space-y-2.5">
+                  <h3 className="font-bold text-sm text-[#a63d2d] uppercase">Nhiệm Vụ Đọc Truyện / Xem Phim</h3>
+                  {quests.map((q) => {
+                    const progress = user?.questCounts?.[q.type] || 0;
+                    const claimed = (user?.claimedQuests || []).includes(q.id);
+                    const ready = progress >= q.target && !claimed;
+                    return (
+                      <div key={q.id} className="p-3 rounded-xl bg-[#f4f1ea] border border-[#ddd5c2] flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{q.title}</div>
+                          <div className="text-[#5e7180]">
+                            {Math.min(progress, q.target)}/{q.target} • +{q.rewards?.linhThach || 0} 💎, +{q.rewards?.exp || 0} Tu Vi
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => callGameApi('/api/game/quests/claim', { questId: q.id })}
+                          disabled={busy || !ready}
+                          className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
+                            claimed
+                              ? 'bg-[#1a4d4c]/15 text-[#1a4d4c]'
+                              : ready
+                              ? 'bg-[#a63d2d] text-[#faf7f0]'
+                              : 'bg-[#e4dfd0] text-[#7c888f]'
+                          }`}
+                        >
+                          {claimed ? 'Đã Nhận' : ready ? 'Nhận' : 'Chưa Đủ'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Leaderboard */}
+                <div className="space-y-2.5">
+                  <h3 className="font-bold text-sm text-[#1a4d4c] uppercase">Thiên Kiêu Bảng</h3>
+                  <div className="rounded-xl border border-[#ddd5c2] divide-y divide-[#e6dfd0] overflow-hidden">
+                    {leaderboard.map((entry, idx) => (
+                      <Link
+                        key={entry.id}
+                        to={`/profile/${entry.id}`}
+                        onClick={() => setShowRankingModal(false)}
+                        className="p-3 flex items-center justify-between hover:bg-[#f1ede2] transition text-xs"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-6 h-6 rounded-full bg-[#1a4d4c] text-[#f4e4bc] flex items-center justify-center font-bold">
+                            {idx + 1}
+                          </span>
+                          <img
+                            src={entry.avatar || '/assets/skins/standing_default.jpg'}
+                            alt={entry.displayName}
+                            className="w-8 h-8 rounded-full object-cover"
+                          />
+                          <div>
+                            <div className="font-bold">{entry.displayName}</div>
+                            <div className="text-[11px] text-[#5e7180]">{entry.realmName}</div>
+                          </div>
+                        </div>
+                        <div className="font-bold text-[#a63d2d]">
+                          {(entry.combatPower || 0).toLocaleString('vi-VN')} Lực
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

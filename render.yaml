@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: temv-truyen-phim-247
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: TEMV_PUBLIC_DOMAIN
+        value: https://temvtruyenhh3dvn.pages.dev
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TEMV_SYNC_SECRET
+        sync: false
