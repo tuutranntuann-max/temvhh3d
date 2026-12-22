@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Swords, Sparkles, Zap, Shield, ArrowLeft, RotateCcw, Flame } from 'lucide-react';
+import { getSkinAsset } from './AnimatedSkinAura';
 
 const W = 960;
 const H = 500;
@@ -50,7 +51,7 @@ export default function ThuyMacBossArena({
   const victoryTriggeredRef = useRef(false);
 
   const bossImage = boss?.image || '/assets/thuymac/boss_ma_lang.png';
-  const playerImage = '/assets/thuymac/cultivator_stand.png';
+  const playerImage = getSkinAsset(user?.equippedSkin || 'skin_default', 'stand', '/assets/thuymac/cultivator_stand.png');
 
   const triggerShake = (ms = 340) => {
     setScreenShake(true);

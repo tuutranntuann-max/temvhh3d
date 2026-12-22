@@ -29,6 +29,7 @@ import { useApp } from '../context/AppContext';
 import { apiFetch } from '../api';
 import ThuyMacSimFlow from '../components/ThuyMacSimFlow';
 import ThuyMacBossArena from '../components/ThuyMacBossArena';
+import AnimatedSkinAura, { getSkinAsset } from '../components/AnimatedSkinAura';
 
 const DOCK_ITEMS = [
   { id: 'nhan_vat', label: 'Nhân Vật', icon: User },
@@ -579,25 +580,13 @@ export default function TuLuyenPage() {
                         {tm.spiritRoot}
                       </span>
                     </div>
-                    <div className="relative my-3 w-64 h-72 flex items-center justify-center">
-                      <div className="absolute bottom-3 w-40 h-7 rounded-full bg-[#1a4d4c]/22 blur-md" />
-                      <div className="relative z-10 h-[275px] flex items-center justify-center">
-                        <img
-                          src="/assets/thuymac/cultivator_stand.png"
-                          alt={user?.displayName || 'Tu Sĩ'}
-                          className="max-h-[275px] w-auto object-contain drop-shadow-[0_10px_18px_rgba(26,77,76,0.32)]"
-                        />
-                        <img
-                          src="/assets/thuymac/cultivator_stand.png"
-                          alt=""
-                          aria-hidden="true"
-                          className="absolute inset-0 m-auto max-h-[275px] w-auto object-contain pointer-events-none opacity-80"
-                          style={{
-                            filter: 'url(#temvHairWind)',
-                            clipPath: 'polygon(0% 0%, 100% 0%, 100% 34%, 64% 34%, 64% 12%, 36% 12%, 36% 34%, 0% 34%)'
-                          }}
-                        />
-                      </div>
+                    <div className="relative my-3 w-72 h-72 flex items-center justify-center">
+                      <AnimatedSkinAura
+                        skinId={user?.equippedSkin || 'skin_default'}
+                        pose="stand"
+                        fallbackImage={currentSkin.image}
+                        heightClass="h-[255px]"
+                      />
                     </div>
                     <div className="w-full max-w-sm space-y-2.5">
                       <div className="text-center font-bold text-sm text-[#1f2e3a]">
@@ -888,24 +877,14 @@ export default function TuLuyenPage() {
 
                 {tuLuyenSubTab === 'canh_gioi' ? (
                   <>
-                    {/* Center: Clean Still Sitting Cultivator with Wind-Fluttering Hair */}
+                    {/* Center: Equipped Skin Sitting Cultivator + Dynamic Rotating Halo / Orbs / Swords / Dragon */}
                     <div className="relative z-10 flex-1 flex items-center justify-center py-6">
-                      <div className="relative flex items-center justify-center translate-y-2">
-                        <img
-                          src="/assets/thuymac/cultivator_sit.png"
-                          alt="Tu Sĩ Ngồi Thiền"
-                          className="relative z-10 max-h-[215px] sm:max-h-[260px] w-auto object-contain drop-shadow-[0_12px_22px_rgba(36,48,60,0.45)]"
-                        />
-                        {/* Flowing Hair & Outer Sleeve Wind-Flutter Layer (keeps face 100% still & sharp!) */}
-                        <img
-                          src="/assets/thuymac/cultivator_sit.png"
-                          alt=""
-                          aria-hidden="true"
-                          className="absolute inset-0 m-auto z-20 max-h-[215px] sm:max-h-[260px] w-auto object-contain pointer-events-none opacity-90"
-                          style={{
-                            filter: 'url(#temvHairWind)',
-                            clipPath: 'polygon(0% 0%, 100% 0%, 100% 58%, 68% 58%, 59% 18%, 41% 18%, 32% 58%, 0% 58%)'
-                          }}
+                      <div className="translate-y-2">
+                        <AnimatedSkinAura
+                          skinId={user?.equippedSkin || 'skin_default'}
+                          pose="sit"
+                          fallbackImage={currentSkin.image}
+                          heightClass="h-[215px] sm:h-[255px]"
                         />
                       </div>
                     </div>
@@ -1145,11 +1124,11 @@ export default function TuLuyenPage() {
                       return (
                         <div key={skin.id} className="rounded-2xl overflow-hidden bg-[#faf7f0] border border-[#cfc4ab] flex flex-col justify-between">
                           <div>
-                            <div className="h-44 bg-[#eae5d8] relative overflow-hidden">
+                            <div className="h-48 bg-gradient-to-b from-[#eae5d8] to-[#f4f1ea] relative overflow-hidden flex items-center justify-center p-2">
                               <img
-                                src={skin.image || '/assets/skins/standing_default.jpg'}
+                                src={getSkinAsset(skin.id, 'sit', skin.image || '/assets/skins/standing_default.jpg')}
                                 alt={skin.name}
-                                className="w-full h-full object-cover object-top"
+                                className="max-h-full w-auto object-contain drop-shadow"
                               />
                               <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#1a4d4c]/90 text-[#faf7f0] text-[10px] font-bold">
                                 +{skin.bonusPower || 0} Lực
