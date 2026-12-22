@@ -37,6 +37,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../api';
 import IllustratedIcon from './IllustratedIcon';
+import AvatarWithFrame from './AvatarWithFrame';
 
 export default function Navbar() {
   const location = useLocation();
@@ -282,11 +283,11 @@ export default function Navbar() {
             >
               {user ? (
                 <>
-                  <img
+                  <AvatarWithFrame
                     src={user.avatar || '/assets/skins/standing_default.jpg'}
                     alt={user.displayName}
-                    onError={(e) => { e.currentTarget.src = '/assets/skins/standing_default.jpg'; }}
-                    className="w-8 h-8 rounded-full object-cover ring-2 ring-amber-400/60 shrink-0 bg-[#0f172a]"
+                    frameId={user.equippedFrame}
+                    size={34}
                   />
                   <div className="text-left hidden sm:block">
                     <p className="text-xs font-bold text-white leading-none truncate max-w-[120px] flex items-center gap-1">
@@ -404,10 +405,11 @@ export default function Navbar() {
                       </p>
 
                       <div className="flex items-center gap-4 px-2 py-2 border-b border-[#272b3a]">
-                        <img
+                        <AvatarWithFrame
                           src={user.avatar}
                           alt={user.displayName}
-                          className="w-14 h-14 rounded-full object-cover ring-2 ring-amber-500/40 shrink-0"
+                          frameId={user.equippedFrame}
+                          size={58}
                         />
                         <div className="space-y-1 text-xs font-bold">
                           <p className="text-[#f59e0b]">✨ Tu Vi: {(user.exp || 0).toLocaleString('vi-VN')}</p>
@@ -460,6 +462,22 @@ export default function Navbar() {
                               <Trophy className="w-4 h-4 text-amber-400" />
                             </span>
                             Bảng Xếp Hạng Truyện
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-gray-400" />
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            setActivePopover(null);
+                            navigate('/shop');
+                          }}
+                          className="w-full px-2.5 py-2.5 rounded-xl hover:bg-emerald-500/10 flex items-center justify-between text-emerald-300 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-3">
+                            <span className="w-8 h-8 rounded-full bg-emerald-500/15 flex items-center justify-center">
+                              <ShoppingBag className="w-4 h-4 text-emerald-400" />
+                            </span>
+                            Shop Bán Hàng &amp; Vé Xem Phim
                           </span>
                           <ChevronRight className="w-4 h-4 text-gray-400" />
                         </button>
@@ -696,14 +714,6 @@ export default function Navbar() {
                   art: 'featured',
                   highlight: true,
                   match: (p) => p.startsWith('/phong-chung')
-                },
-                {
-                  label: 'Shop',
-                  to: '/shop',
-                  icon: ShoppingBag,
-                  art: 'vip',
-                  highlightAuthor: true,
-                  match: (p) => p.startsWith('/shop')
                 }
               ].map((tab, idx) => {
                 if (tab.isGenreDropdown) {
@@ -851,13 +861,6 @@ export default function Navbar() {
                 icon: Users,
                 art: 'featured',
                 match: (p) => p.startsWith('/phong-chung')
-              },
-              {
-                label: 'Shop',
-                to: '/shop',
-                icon: ShoppingBag,
-                art: 'vip',
-                match: (p) => p.startsWith('/shop')
               }
             ].map((tab, idx) => {
               if (tab.isMovieGenre) {

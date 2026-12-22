@@ -1,39 +1,41 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Moon, Sun, Shield, Eye, Flame, Skull, Sparkles, Send, Users, RotateCcw, Coins } from 'lucide-react';
+import { ArrowLeft, Moon, Sun, Send, RotateCcw, Coins, Globe, Bot, Plus, Zap, Volume2, VolumeX, BookOpen, X } from 'lucide-react';
+import { apiFetch } from '../api';
+import { getSkinAsset } from './AnimatedSkinAura';
+import AvatarWithFrame from './AvatarWithFrame';
 
-// ==================== 14 ROLES ACROSS 3 FACTIONS ====================
+// ==================== 16 ROLES WITH SLICED TRANSPARENT MEDALLION ICONS ====================
 const ROLES = {
-  villager: { id: 'villager', name: 'Dân Thường', team: 'village', sect: 'Tán Tu', icon: '🧘', desc: 'Suy luận và dùng lá phiếu ban ngày để tiêu diệt Ma Sói.' },
-  seer: { id: 'seer', name: 'Tiên Tri', team: 'village', sect: 'Diệu Âm Môn', icon: '🔮', desc: 'Mỗi đêm soi 1 người để biết phe Thiện hay Ma Sói.' },
-  guard: { id: 'guard', name: 'Bảo Vệ', team: 'village', sect: 'Hoàng Phong Cốc', icon: '🛡️', desc: 'Mỗi đêm bảo vệ 1 người khỏi bị Sói cắn (không bảo vệ 1 người 2 đêm liên tiếp).' },
-  witch: { id: 'witch', name: 'Phù Thủy', team: 'village', sect: 'Bách Thảo Tiên Tông', icon: '🧪', desc: 'Có 1 Bình Cứu (cứu người bị Sói cắn) và 1 Bình Độc (giết 1 người, không kích hoạt Thợ Săn).' },
-  hunter: { id: 'hunter', name: 'Thợ Săn', team: 'village', sect: 'Lạc Vân Tông', icon: '🏹', desc: 'Khi bị Sói cắn hoặc treo cổ, được bắn kéo theo 1 mục tiêu chết cùng.' },
-  elder: { id: 'elder', name: 'Già Làng', team: 'village', sect: 'Thái Cổ Trưởng Lão', icon: '👴', desc: 'Có 2 mạng trước Sói cắn. Nếu bị Dân làng treo cổ, toàn bộ phe Dân mất năng lực!' },
-  cupid: { id: 'cupid', name: 'Cupid (Nguyệt Lão)', team: 'village', sect: 'Nguyệt Lão Các', icon: '💘', desc: 'Đêm 1 ghép đôi 2 người. 1 người chết thì người kia chết theo.' },
+  wolf: { id: 'wolf', name: 'Ma Sói', team: 'wolf', sect: 'Độ Thế Ma Vực', icon: '/assets/thuymac/werewolf/role_wolf.png', desc: 'Cùng đàn Sói bàn bạc trong kênh Ma Sói ban đêm và cắn 1 nạn nhân.' },
+  alpha_wolf: { id: 'alpha_wolf', name: 'Sói Đầu Đàn', team: 'wolf', sect: 'Độ Thế Ma Vực', icon: '/assets/thuymac/werewolf/role_alpha_wolf.png', desc: 'Ngoài cắn cùng đàn, 1 lần/trận có thể hóa nạn nhân thành Ma Sói!' },
+  wolf_seer: { id: 'wolf_seer', name: 'Sói Tiên Tri', team: 'wolf', sect: 'Độ Thế Ma Vực', icon: '/assets/thuymac/werewolf/role_wolf_seer.png', desc: 'Vừa cắn cùng đàn, vừa được soi chức vụ thật của 1 người vào ban đêm.' },
+  wolf_cub: { id: 'wolf_cub', name: 'Sói Con', team: 'wolf', sect: 'Độ Thế Ma Vực', icon: '/assets/thuymac/werewolf/role_wolf_cub.png', desc: 'Nếu Sói Con chết, đêm kế tiếp đàn Sói cuồng nộ được cắn 2 người!' },
 
-  wolf: { id: 'wolf', name: 'Ma Sói Thường', team: 'wolf', sect: 'Độ Thế Ma Vực', icon: '🐺', desc: 'Cùng đàn Sói bàn bạc và cắn 1 nạn nhân mỗi đêm.' },
-  alpha_wolf: { id: 'alpha_wolf', name: 'Sói Đầu Đàn', team: 'wolf', sect: 'Độ Thế Ma Vực', icon: '👑', desc: 'Ngoài cắn cùng đàn, 1 lần/trận có thể hóa nạn nhân thành Ma Sói!' },
-  wolf_seer: { id: 'wolf_seer', name: 'Sói Tiên Tri', team: 'wolf', sect: 'Độ Thế Ma Vực', icon: '👁️', desc: 'Vừa cắn cùng đàn, vừa được soi vai trò của 1 người vào ban đêm.' },
-  wolf_cub: { id: 'wolf_cub', name: 'Sói Con', team: 'wolf', sect: 'Độ Thế Ma Vực', icon: '🐾', desc: 'Nếu Sói Con chết, đêm hôm sau đàn Sói được cắn 2 người!' },
+  seer: { id: 'seer', name: 'Tiên Tri', team: 'village', sect: 'Diệu Âm Môn', icon: '/assets/thuymac/werewolf/role_seer.png', desc: 'Mỗi đêm soi 1 người để biết phe Thiện hay Ma Sói.' },
+  guard: { id: 'guard', name: 'Bảo Vệ', team: 'village', sect: 'Hoàng Phong Cốc', icon: '/assets/thuymac/werewolf/role_guard.png', desc: 'Mỗi đêm bảo vệ 1 người khỏi Sói cắn (không bảo vệ 1 người 2 đêm liền).' },
+  witch: { id: 'witch', name: 'Phù Thủy', team: 'village', sect: 'Bách Thảo Tiên Tông', icon: '/assets/thuymac/werewolf/role_witch.png', desc: 'Có 1 Bình Cứu (cứu người bị Sói cắn) và 1 Bình Độc (giết thẳng, không kích hoạt Thợ Săn).' },
+  hunter: { id: 'hunter', name: 'Thợ Săn', team: 'village', sect: 'Lạc Vân Tông', icon: '/assets/thuymac/werewolf/role_hunter.png', desc: 'Khi bị Sói cắn hoặc treo cổ, được bắn kéo theo 1 mục tiêu chết cùng.' },
 
-  jester: { id: 'jester', name: 'Thằng Ngố', team: 'solo', sect: 'Huyễn Ảnh Tán Nhân', icon: '🃏', desc: 'Phe Thứ Ba: Thắng ngay lập tức nếu lừa được Dân làng treo cổ mình!' },
-  serial_killer: { id: 'serial_killer', name: 'Sát Nhân Hàng Loạt', team: 'solo', sect: 'Huyết Sát Độc Hành', icon: '🗡️', desc: 'Hoạt động độc lập, mỗi đêm giết 1 người. Thắng khi sống sót cuối cùng.' }
+  villager: { id: 'villager', name: 'Dân Làng', team: 'village', sect: 'Tán Tu', icon: '/assets/thuymac/werewolf/role_villager.png', desc: 'Suy luận sắc bén và dùng lá phiếu ban ngày để tìm ra Ma Sói.' },
+  elder: { id: 'elder', name: 'Già Làng', team: 'village', sect: 'Thái Cổ Trưởng Lão', icon: '/assets/thuymac/werewolf/role_elder.png', desc: 'Có 2 mạng trước Sói cắn. Nếu bị Dân treo cổ, cả phe Dân mất năng lực!' },
+  cupid: { id: 'cupid', name: 'Thần Tình Yêu', team: 'village', sect: 'Nguyệt Lão Các', icon: '/assets/thuymac/werewolf/role_cupid.png', desc: 'Đêm 1 ghép đôi 2 người. 1 người chết thì người kia chết theo.' },
+  jester: { id: 'jester', name: 'Thằng Ngố', team: 'solo', sect: 'Huyễn Ảnh Tán Nhân', icon: '/assets/thuymac/werewolf/role_jester.png', desc: 'Phe Thứ Ba: Thắng ngay lập tức nếu lừa Dân làng treo cổ mình!' },
+
+  mayor: { id: 'mayor', name: 'Trưởng Thôn', team: 'village', sect: 'Chính Đạo Minh', icon: '/assets/thuymac/werewolf/role_mayor.png', desc: 'Lá phiếu biểu quyết ban ngày của Trưởng Thôn có giá trị gấp đôi (x2)!' },
+  serial_killer: { id: 'serial_killer', name: 'Sát Nhân', team: 'solo', sect: 'Huyết Sát Độc Hành', icon: '/assets/thuymac/werewolf/role_serial_killer.png', desc: 'Độc lập hạ sát 1 người mỗi đêm. Thắng khi là người sống sót cuối cùng.' },
+  piper: { id: 'piper', name: 'Kẻ Thổi Sáo', team: 'solo', sect: 'Diệu Âm Tà Nhạc', icon: '/assets/thuymac/werewolf/role_piper.png', desc: 'Mỗi đêm thôi miên 2 người. Thắng khi tất cả người sống đều bị mê hoặc.' },
+  half_wolf: { id: 'half_wolf', name: 'Bán Sói', team: 'village', sect: 'Huyết Mạch Ẩn', icon: '/assets/thuymac/werewolf/role_half_wolf.png', desc: 'Ban đầu là Dân Làng, nhưng nếu bị Sói cắn sẽ không chết mà hóa thành Ma Sói!' }
 };
 
 const XIANXIA_ITEMS = [
   { id: 'talisman', name: 'Bùa Hộ Mệnh', cost: 20, icon: '🧿', desc: 'Tự động chặn 1 lần bị tấn công ban đêm.' },
-  { id: 'mirror', name: 'Kính Chiếu Yêu', cost: 30, icon: '🪞', desc: 'Soi thử vai trò thật của 1 người chơi bất kỳ (1 lần).' },
-  { id: 'megaphone', name: 'Loa Truyền Thanh', cost: 15, icon: '📣', desc: 'Tăng +20s thảo luận và nổi bật lập luận của bạn.' },
-  { id: 'immunity', name: 'Thẻ Miễn Phiếu', cost: 25, icon: '🕊️', desc: 'Hủy bỏ 1 phiếu bầu chống lại mình vào ban ngày.' }
+  { id: 'mirror', name: 'Kính Chiếu Yêu', cost: 30, icon: '🪞', desc: 'Soi chức vụ thật của 1 người chơi bất kỳ (1 lần).' },
+  { id: 'megaphone', name: 'Loa Truyền Thanh', cost: 15, icon: '📣', desc: 'Tăng +20s thảo luận & nổi bật lập luận.' },
+  { id: 'immunity', name: 'Thẻ Miễn Phiếu', cost: 25, icon: '🕊️', desc: 'Hủy bỏ 1 phiếu bầu chống lại mình ban ngày.' }
 ];
 
-const DEATH_FX = [
-  { id: 'lightning', label: '⚡ Thiên Lôi Đánh Xuống', color: '#facc15' },
-  { id: 'ink', label: '🖋️ Hóa Thành Hắc Mặc', color: '#94a3b8' },
-  { id: 'freeze', label: '❄️ Hàn Băng Phong Ấn', color: '#38bdf8' }
-];
-
+const BOT_SKINS = ['skin_default', 'skin_white_sword', 'skin_purple_sage', 'skin_blood_demon', 'skin_golden_emperor', 'skin_cosmos_god'];
 const BOT_NAMES = [
   'Hàn Lập', 'Vương Lâm', 'Tiêu Viêm', 'Diệp Phàm', 'Bạch Tiểu Thuần',
   'Lục Tuyết Kỳ', 'Nam Cung Uyển', 'Tô Minh', 'Lâm Động', 'Mục Trần',
@@ -43,13 +45,13 @@ const BOT_NAMES = [
 function buildRolePool(count) {
   let pool = [];
   if (count <= 8) {
-    pool = ['wolf', 'wolf_seer', 'seer', 'guard', 'witch', 'hunter'];
+    pool = ['wolf', 'wolf_seer', 'seer', 'guard', 'witch', 'hunter', 'mayor'];
     while (pool.length < count) pool.push('villager');
   } else if (count <= 12) {
-    pool = ['alpha_wolf', 'wolf_cub', 'wolf', 'seer', 'guard', 'witch', 'hunter', 'elder', 'jester'];
+    pool = ['alpha_wolf', 'wolf_cub', 'wolf', 'seer', 'guard', 'witch', 'hunter', 'elder', 'mayor', 'jester', 'half_wolf'];
     while (pool.length < count) pool.push('villager');
   } else {
-    pool = ['alpha_wolf', 'wolf_seer', 'wolf_cub', 'wolf', 'seer', 'guard', 'witch', 'hunter', 'elder', 'cupid', 'jester', 'serial_killer'];
+    pool = ['alpha_wolf', 'wolf_seer', 'wolf_cub', 'wolf', 'seer', 'guard', 'witch', 'hunter', 'elder', 'cupid', 'mayor', 'jester', 'serial_killer', 'piper', 'half_wolf'];
     while (pool.length < count) pool.push('villager');
   }
   pool = pool.slice(0, count);
@@ -60,33 +62,103 @@ function buildRolePool(count) {
   return pool;
 }
 
+// Animated Wolf Claw Slash / Shield / Poison VFX Overlay on a player tile!
+function PlayerTileVfx({ fx }) {
+  if (!fx) return null;
+  if (fx === 'claw') {
+    return (
+      <motion.svg
+        viewBox="0 0 120 120"
+        initial={{ opacity: 0, scale: 0.7 }}
+        animate={{ opacity: [0, 1, 1, 0], scale: [0.8, 1.15, 1.05, 1] }}
+        transition={{ duration: 1.15 }}
+        className="absolute inset-0 z-30 w-full h-full pointer-events-none drop-shadow-[0_0_12px_rgba(220,38,38,0.95)]"
+      >
+        <path d="M18 22 L98 92" stroke="#ef4444" strokeWidth="8" strokeLinecap="round" />
+        <path d="M36 14 L108 78" stroke="#dc2626" strokeWidth="9" strokeLinecap="round" />
+        <path d="M10 42 L84 108" stroke="#f87171" strokeWidth="7" strokeLinecap="round" />
+        <path d="M18 22 L98 92" stroke="#fef2f2" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M36 14 L108 78" stroke="#fef2f2" strokeWidth="2.5" strokeLinecap="round" />
+      </motion.svg>
+    );
+  }
+  if (fx === 'shield') {
+    return (
+      <motion.div
+        initial={{ opacity: 0, scale: 0.6 }}
+        animate={{ opacity: [0, 1, 0], scale: [0.8, 1.15, 1.25] }}
+        transition={{ duration: 1.1 }}
+        className="absolute inset-0 z-30 rounded-xl border-4 border-amber-300 bg-amber-400/25 flex items-center justify-center text-3xl pointer-events-none"
+      >
+        🛡️
+      </motion.div>
+    );
+  }
+  if (fx === 'poison') {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: [0, 0.9, 0] }}
+        transition={{ duration: 1.1 }}
+        className="absolute inset-0 z-30 rounded-xl bg-purple-700/45 flex items-center justify-center text-3xl pointer-events-none"
+      >
+        ☠️
+      </motion.div>
+    );
+  }
+  if (fx === 'lightning') {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: [0, 1, 0.2, 1, 0] }}
+        transition={{ duration: 0.95 }}
+        className="absolute inset-0 z-30 rounded-xl bg-yellow-300/45 flex items-center justify-center text-4xl pointer-events-none"
+      >
+        ⚡
+      </motion.div>
+    );
+  }
+  return null;
+}
+
 export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
+  // Scope: AI vs Online Rooms
+  const [playScope, setPlayScope] = useState('ai'); // 'ai' | 'online'
+  const [onlineRooms, setOnlineRooms] = useState([]);
+  const [activeRoom, setActiveRoom] = useState(null);
+  const [roomChat, setRoomChat] = useState('');
+
   // Lobby Config
-  const [playerCount, setPlayerCount] = useState(9);
-  const [speedMode, setSpeedMode] = useState('classic'); // 'classic' | 'blitz'
+  const [playerCount, setPlayerCount] = useState(12);
+  const [speedMode, setSpeedMode] = useState('classic');
   const [revealOnDeath, setRevealOnDeath] = useState(true);
   const [stake, setStake] = useState(20);
-  const [deathFxStyle, setDeathFxStyle] = useState('lightning');
-  const [ownedItems, setOwnedItems] = useState({}); // { talisman: true, ... }
+  const [ownedItems, setOwnedItems] = useState({});
+  const [voiceNarrator, setVoiceNarrator] = useState(true);
+  const [showRolesModal, setShowRolesModal] = useState(false);
+  const [inspectRole, setInspectRole] = useState(null);
 
   // Active Match State
-  const [phase, setPhase] = useState('lobby'); // 'lobby' | 'night' | 'day_announce' | 'day_discuss' | 'day_vote' | 'hunter_revenge' | 'ended'
+  const [phase, setPhase] = useState('lobby'); // 'lobby' | 'night' | 'day_discuss' | 'day_vote' | 'hunter_revenge' | 'ended'
   const [dayNum, setDayNum] = useState(1);
   const [timer, setTimer] = useState(0);
   const [players, setPlayers] = useState([]);
   const [logs, setLogs] = useState([]);
+  const [chatTab, setChatTab] = useState('day'); // 'day' | 'wolf'
   const [chatInput, setChatInput] = useState('');
+  const [narratorText, setNarratorText] = useState('Trợ Lý Quản Trò sẵn sàng dẫn dắt ván Ma Sói Tu Tiên!');
+  const [tileVfxMap, setTileVfxMap] = useState({}); // { [playerId]: 'claw' | 'shield' | 'poison' | 'lightning' }
+
   const [selectedTarget, setSelectedTarget] = useState(null);
-  const [secondTarget, setSecondTarget] = useState(null); // for Cupid
+  const [secondTarget, setSecondTarget] = useState(null);
   const [lastGuardedId, setLastGuardedId] = useState(null);
   const [witchPotions, setWitchPotions] = useState({ heal: true, poison: true });
   const [alphaUsed, setAlphaUsed] = useState(false);
   const [wolfCubEnraged, setWolfCubEnraged] = useState(false);
   const [villagePowersLost, setVillagePowersLost] = useState(false);
-  const [lovers, setLovers] = useState([]); // [id1, id2]
-  const [nightBitePreview, setNightBitePreview] = useState(null); // For Witch
+  const [lovers, setLovers] = useState([]);
+  const [nightBitePreview, setNightBitePreview] = useState(null);
   const [winnerInfo, setWinnerInfo] = useState(null);
-  const [deathBanner, setDeathBanner] = useState(null);
   const [itemUsed, setItemUsed] = useState({});
 
   const linhThach = user?.items?.linhThach || 0;
@@ -97,27 +169,112 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
     logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [logs.length]);
 
-  // Phase Countdown Timer
   useEffect(() => {
     if (phase === 'lobby' || phase === 'ended' || timer <= 0) return;
-    const t = setInterval(() => {
-      setTimer((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
+    const t = setInterval(() => setTimer((prev) => (prev <= 1 ? 0 : prev - 1)), 1000);
     return () => clearInterval(t);
   }, [phase, timer]);
 
-  const addLog = (text, kind = 'system') => {
-    setLogs((prev) => [...prev.slice(-60), { id: Date.now() + Math.random(), text, kind }]);
+  // Online Rooms Polling
+  const fetchRooms = async () => {
+    try {
+      const res = await apiFetch('/api/game/rooms?gameType=werewolf');
+      setOnlineRooms(res.rooms || []);
+    } catch {}
+  };
+  useEffect(() => {
+    if (playScope !== 'online') return;
+    fetchRooms();
+    const t = setInterval(fetchRooms, 3000);
+    return () => clearInterval(t);
+  }, [playScope]);
+
+  useEffect(() => {
+    if (!activeRoom?.id) return;
+    const t = setInterval(async () => {
+      try {
+        const res = await apiFetch(`/api/game/rooms/${activeRoom.id}`);
+        if (res.room) {
+          setActiveRoom(res.room);
+          if (res.room.status === 'playing' && phase === 'lobby') {
+            startGame(res.room.players);
+          }
+        }
+      } catch {}
+    }, 2500);
+    return () => clearInterval(t);
+  }, [activeRoom?.id, phase]);
+
+  // AI Narrator helper with optional Vietnamese Speech Synthesis!
+  const narrate = (text) => {
+    setNarratorText(text);
+    addLog(`🎙️ Quản Trò: ${text}`, 'narrator');
+    if (voiceNarrator && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'vi-VN';
+        u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+  };
+
+  const triggerTileVfx = (playerId, fxType) => {
+    setTileVfxMap((prev) => ({ ...prev, [playerId]: fxType }));
+    setTimeout(() => {
+      setTileVfxMap((prev) => {
+        const next = { ...prev };
+        delete next[playerId];
+        return next;
+      });
+    }, 1250);
+  };
+
+  const addLog = (text, kind = 'system', channel = 'day') => {
+    setLogs((prev) => [...prev.slice(-70), { id: Date.now() + Math.random(), text, kind, channel }]);
   };
 
   const buyItem = async (item) => {
-    if (ownedItems[item.id]) return;
-    if (linhThach < item.cost) {
-      addLog(`Không đủ ${item.cost} Linh Thạch để mua ${item.name}!`, 'warn');
-      return;
-    }
+    if (ownedItems[item.id] || linhThach < item.cost) return;
     await onSettle?.({ game: 'werewolf', delta: -item.cost, note: `Mua vật phẩm Ma Sói: ${item.name}` });
     setOwnedItems((prev) => ({ ...prev, [item.id]: true }));
+  };
+
+  const createOnlineRoom = async () => {
+    const res = await apiFetch('/api/game/rooms/create', {
+      method: 'POST',
+      body: JSON.stringify({ gameType: 'werewolf', mode: speedMode, stake, maxPlayers: playerCount, speedMode, revealOnDeath })
+    }).catch(() => null);
+    if (res?.room) setActiveRoom(res.room);
+  };
+
+  const quickMatchOnline = async () => {
+    const res = await apiFetch('/api/game/rooms/match', {
+      method: 'POST',
+      body: JSON.stringify({ gameType: 'werewolf', mode: speedMode, stake, maxPlayers: playerCount })
+    }).catch(() => null);
+    if (res?.room) setActiveRoom(res.room);
+  };
+
+  const joinOnlineRoom = async (roomId) => {
+    const res = await apiFetch(`/api/game/rooms/${roomId}/join`, { method: 'POST', body: JSON.stringify({}) }).catch(() => null);
+    if (res?.room) setActiveRoom(res.room);
+  };
+
+  const leaveOnlineRoom = async () => {
+    if (activeRoom?.id) await apiFetch(`/api/game/rooms/${activeRoom.id}/leave`, { method: 'POST', body: JSON.stringify({}) }).catch(() => {});
+    setActiveRoom(null);
+    setPhase('lobby');
+  };
+
+  const sendRoomChat = async (e) => {
+    e.preventDefault();
+    if (!roomChat.trim() || !activeRoom?.id) return;
+    const text = roomChat.trim();
+    setRoomChat('');
+    const res = await apiFetch(`/api/game/rooms/${activeRoom.id}/chat`, { method: 'POST', body: JSON.stringify({ text }) }).catch(() => null);
+    if (res?.room) setActiveRoom(res.room);
   };
 
   const checkWinCondition = (list, hungPlayer = null) => {
@@ -125,66 +282,76 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
       return { team: 'jester', title: '🃏 THẰNG NGỐ THẮNG TUYỆT ĐỐI!', desc: `${hungPlayer.name} đã lừa thành công Dân làng treo cổ mình!` };
     }
     const alive = list.filter((p) => p.alive);
-    // Lovers (different teams) last 2 alive
     if (lovers.length === 2 && alive.length === 2 && alive.every((p) => lovers.includes(p.id))) {
-      const r1 = ROLES[alive[0].role]?.team;
-      const r2 = ROLES[alive[1].role]?.team;
-      if (r1 !== r2) {
-        return { team: 'lovers', title: '💘 CẶP ĐÔI KHÁC PHE CHIẾN THẮNG!', desc: `${alive[0].name} & ${alive[1].name} là hai người sống sót cuối cùng!` };
+      if (ROLES[alive[0].role]?.team !== ROLES[alive[1].role]?.team) {
+        return { team: 'lovers', title: '💘 CẶP ĐÔI KHÁC PHE CHIẾN THẮNG!', desc: `${alive[0].name} & ${alive[1].name} là 2 người sống sót cuối cùng!` };
       }
     }
     const wolves = alive.filter((p) => ROLES[p.role]?.team === 'wolf');
     const sk = alive.filter((p) => p.role === 'serial_killer');
     const others = alive.filter((p) => ROLES[p.role]?.team !== 'wolf' && p.role !== 'serial_killer');
-
-    if (sk.length > 0 && alive.length <= 2 && wolves.length === 0) {
-      return { team: 'serial_killer', title: '🗡️ SÁT NHÂN HÀNG LOẠT THẮNG!', desc: `${sk[0].name} đã thanh trừng toàn bộ tu sĩ trong thôn!` };
-    }
-    if (wolves.length === 0 && sk.length === 0) {
-      return { team: 'village', title: '☀️ PHE DÂN LÀNG CHIẾN THẮNG!', desc: 'Toàn bộ Ma Sói và Tà Tu đã bị tiêu diệt!' };
-    }
-    if (wolves.length >= others.length + sk.length && wolves.length > 0) {
-      return { team: 'wolf', title: '🐺 PHE MA SÓI CHIẾN THẮNG!', desc: 'Số lượng Ma Sói đã áp đảo Dân Làng trong đêm tối!' };
-    }
+    if (sk.length > 0 && alive.length <= 2 && wolves.length === 0) return { team: 'serial_killer', title: '🗡️ SÁT NHÂN THẮNG!', desc: `${sk[0].name} đã thanh trừng toàn bộ thôn!` };
+    if (wolves.length === 0 && sk.length === 0) return { team: 'village', title: '☀️ PHE DÂN LÀNG CHIẾN THẮNG!', desc: 'Toàn bộ Ma Sói đã bị tiêu diệt!' };
+    if (wolves.length >= others.length + sk.length && wolves.length > 0) return { team: 'wolf', title: '🐺 PHE MA SÓI CHIẾN THẮNG!', desc: 'Đàn Ma Sói đã chiếm trọn thôn trang!' };
     return null;
   };
 
   const finishMatch = async (winObj, list) => {
     setWinnerInfo(winObj);
     setPhase('ended');
+    narrate(`${winObj.title} ${winObj.desc}`);
     const myPlayer = list.find((p) => p.isMe);
-    const myTeam = ROLES[myPlayer?.role]?.team;
-    const isMyLoverWin = winObj.team === 'lovers' && lovers.includes(myPlayer?.id);
     const didIWin =
-      isMyLoverWin ||
-      winObj.team === myTeam ||
+      (winObj.team === 'lovers' && lovers.includes(myPlayer?.id)) ||
+      winObj.team === ROLES[myPlayer?.role]?.team ||
       (winObj.team === 'jester' && myPlayer?.role === 'jester') ||
       (winObj.team === 'serial_killer' && myPlayer?.role === 'serial_killer');
-
-    if (stake > 0) {
-      const reward = didIWin ? Math.round(stake * 2.5) : 0;
-      if (reward > 0) {
-        await onSettle?.({ game: 'werewolf', delta: reward, note: `Thắng ván Ma Sói Tu Tiên (+${reward} Linh Thạch)` });
-      }
+    if (stake > 0 && didIWin) {
+      await onSettle?.({ game: 'werewolf', delta: Math.round(stake * 2.5), note: `Thắng Ma Sói Tu Tiên (+${Math.round(stake * 2.5)} LT)` });
     }
   };
 
-  const startGame = async () => {
+  const startGame = async (onlineRoster = null) => {
     if (stake > 0 && linhThach < stake) return;
     if (stake > 0) {
-      await onSettle?.({ game: 'werewolf', delta: -stake, note: `Đặt cược vào phòng Ma Sói Tu Tiên (-${stake} Linh Thạch)` });
+      await onSettle?.({ game: 'werewolf', delta: -stake, note: `Vào ván Ma Sói Tu Tiên (-${stake} LT)` });
     }
-    const pool = buildRolePool(playerCount);
+    const count = Math.max(6, Math.min(16, playerCount));
+    const pool = buildRolePool(count);
     const shuffledNames = [...BOT_NAMES].sort(() => Math.random() - 0.5);
-    const list = pool.map((roleId, idx) => ({
-      id: idx === 0 ? 'me' : `bot_${idx}`,
-      name: idx === 0 ? (user?.displayName || 'Đạo Hữu (Bạn)') : shuffledNames[idx - 1],
-      isMe: idx === 0,
-      role: roleId,
-      alive: true,
-      elderShield: roleId === 'elder',
-      hasTalisman: idx === 0 && Boolean(ownedItems.talisman)
-    }));
+    const realOthers = (onlineRoster || []).filter((p) => p.id !== user?.id);
+
+    const list = pool.map((roleId, idx) => {
+      if (idx === 0) {
+        return {
+          id: 'me',
+          seat: 1,
+          name: user?.displayName || 'Đạo Hữu (Bạn)',
+          isMe: true,
+          role: roleId,
+          alive: true,
+          skinId: user?.equippedSkin || 'skin_default',
+          avatar: user?.avatar,
+          frameId: user?.equippedFrame || null,
+          elderShield: roleId === 'elder',
+          hasTalisman: Boolean(ownedItems.talisman)
+        };
+      }
+      const onlineP = realOthers[idx - 1];
+      return {
+        id: onlineP ? onlineP.id : `bot_${idx}`,
+        seat: idx + 1,
+        name: onlineP ? onlineP.displayName : shuffledNames[(idx - 1) % shuffledNames.length],
+        isMe: false,
+        role: roleId,
+        alive: true,
+        skinId: onlineP?.equippedSkin || BOT_SKINS[idx % BOT_SKINS.length],
+        avatar: onlineP?.avatar || '/assets/skins/standing_default.jpg',
+        frameId: onlineP?.equippedFrame || null,
+        elderShield: roleId === 'elder',
+        hasTalisman: false
+      };
+    });
 
     setPlayers(list);
     setDayNum(1);
@@ -198,26 +365,19 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
     setVillagePowersLost(false);
     setLovers([]);
     setWinnerInfo(null);
-    setDeathBanner(null);
     setItemUsed({});
+    setChatTab('day');
 
     const myRole = ROLES[list[0].role];
-    setLogs([
-      { id: 1, kind: 'system', text: `🌙 Khai cục Ma Sói Tu Tiên (${playerCount} đạo hữu • ${speedMode === 'blitz' ? 'Tốc độ Blitz' : 'Cổ điển'}).` },
-      { id: 2, kind: 'role', text: `🎭 Vai trò bí mật của bạn: ${myRole.icon} 【${myRole.name}】 (${myRole.sect}) — ${myRole.desc}` }
-    ]);
-
-    // Pre-calculate wolf target for Witch preview if player is Witch
     const aliveNonWolves = list.filter((p) => ROLES[p.role].team !== 'wolf');
     setNightBitePreview(aliveNonWolves[Math.floor(Math.random() * aliveNonWolves.length)]?.id || null);
-
     setPhase('night');
     setTimer(speedMode === 'blitz' ? 25 : 45);
+    narrate(`Đêm thứ 1 buông xuống! Cả thôn hãy nhắm mắt lại. Chức vụ bí mật của bạn là ${myRole.name} (${myRole.sect}).`);
   };
 
-  // ==================== NIGHT RESOLUTION (STRICT PRIORITY ORDER) ====================
   const resolveNight = (playerAction = {}) => {
-    let nextPlayers = players.map((p) => ({ ...p }));
+    const nextPlayers = players.map((p) => ({ ...p }));
     const alive = nextPlayers.filter((p) => p.alive);
     const getById = (id) => nextPlayers.find((p) => p.id === id);
 
@@ -226,94 +386,65 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
     if (dayNum === 1 && currentLovers.length === 0) {
       const cupid = alive.find((p) => p.role === 'cupid');
       if (cupid) {
-        if (cupid.isMe && playerAction.loverA && playerAction.loverB) {
-          currentLovers = [playerAction.loverA, playerAction.loverB];
-        } else {
-          const picks = [...alive].sort(() => Math.random() - 0.5).slice(0, 2);
-          currentLovers = picks.map((p) => p.id);
-        }
+        currentLovers =
+          cupid.isMe && playerAction.loverA && playerAction.loverB
+            ? [playerAction.loverA, playerAction.loverB]
+            : [...alive].sort(() => Math.random() - 0.5).slice(0, 2).map((p) => p.id);
         setLovers(currentLovers);
-        if (currentLovers.includes('me')) {
-          const partner = getById(currentLovers.find((id) => id !== 'me'));
-          addLog(`💘 Cupid đã ghép đôi bạn với 【${partner?.name}】!`, 'role');
-        }
       }
     }
 
-    // 2. Guard (Cannot guard same person 2 nights in a row)
+    // 2. Guard
     let guardedId = null;
     const guard = alive.find((p) => p.role === 'guard');
     if (guard && !villagePowersLost) {
-      if (guard.isMe) {
-        guardedId = playerAction.guardId || null;
-      } else {
-        const cands = alive.filter((p) => p.id !== lastGuardedId);
-        guardedId = cands[Math.floor(Math.random() * cands.length)]?.id || null;
-      }
+      guardedId = guard.isMe
+        ? playerAction.guardId || null
+        : alive.filter((p) => p.id !== lastGuardedId)[Math.floor(Math.random() * Math.max(1, alive.length - 1))]?.id || null;
       setLastGuardedId(guardedId);
+      if (guardedId) triggerTileVfx(guardedId, 'shield');
     }
 
     // 3. Seer / Wolf Seer
-    const seer = alive.find((p) => p.role === 'seer');
-    if (seer?.isMe && !villagePowersLost && playerAction.seerId) {
-      const target = getById(playerAction.seerId);
-      if (target) {
-        const isEvil = ROLES[target.role].team === 'wolf';
-        addLog(`🔮 Tiên Tri soi 【${target.name}】: ${isEvil ? '🔴 PHE MA SÓI!' : '🟢 PHE THIỆN (Không phải Sói)'}`, 'role');
-      }
+    if (me?.alive && me.role === 'seer' && !villagePowersLost && playerAction.seerId) {
+      const t = getById(playerAction.seerId);
+      if (t) addLog(`🔮 Tiên Tri soi #${t.seat} ${t.name}: ${ROLES[t.role].team === 'wolf' ? '🔴 MA SÓI!' : '🟢 PHE THIỆN'}`, 'role');
     }
-    const wolfSeer = alive.find((p) => p.role === 'wolf_seer');
-    if (wolfSeer?.isMe && playerAction.wolfSeerId) {
-      const target = getById(playerAction.wolfSeerId);
-      if (target) {
-        addLog(`👁️ Sói Tiên Tri phát hiện 【${target.name}】 là ${ROLES[target.role].icon} ${ROLES[target.role].name}!`, 'role');
-      }
+    if (me?.alive && me.role === 'wolf_seer' && playerAction.wolfSeerId) {
+      const t = getById(playerAction.wolfSeerId);
+      if (t) addLog(`👁️ Sói Tiên Tri phát hiện #${t.seat} ${t.name} là ${ROLES[t.role].name}!`, 'role', 'wolf');
     }
 
-    // 4. Werewolves Bite (+ Alpha Wolf convert 1x / Wolf Cub double bite)
+    // 4. Wolves Bite
     const aliveWolves = alive.filter((p) => ROLES[p.role].team === 'wolf');
     const biteTargets = [];
-    const bitesAllowed = wolfCubEnraged ? 2 : 1;
     if (aliveWolves.length > 0) {
       const nonWolves = alive.filter((p) => ROLES[p.role].team !== 'wolf');
-      if (me?.alive && ROLES[me.role].team === 'wolf' && playerAction.wolfTargetId) {
-        biteTargets.push(playerAction.wolfTargetId);
-      } else if (nightBitePreview && getById(nightBitePreview)?.alive) {
-        biteTargets.push(nightBitePreview);
-      } else if (nonWolves.length > 0) {
-        biteTargets.push(nonWolves[Math.floor(Math.random() * nonWolves.length)].id);
-      }
-      if (bitesAllowed === 2 && nonWolves.length > 1) {
-        const second = nonWolves.find((p) => !biteTargets.includes(p.id));
-        if (second) biteTargets.push(second.id);
+      if (me?.alive && ROLES[me.role].team === 'wolf' && playerAction.wolfTargetId) biteTargets.push(playerAction.wolfTargetId);
+      else if (nightBitePreview && getById(nightBitePreview)?.alive) biteTargets.push(nightBitePreview);
+      else if (nonWolves.length) biteTargets.push(nonWolves[Math.floor(Math.random() * nonWolves.length)].id);
+      if (wolfCubEnraged && nonWolves.length > 1) {
+        const s = nonWolves.find((p) => !biteTargets.includes(p.id));
+        if (s) biteTargets.push(s.id);
       }
     }
     setWolfCubEnraged(false);
 
-    // Alpha Wolf Conversion (if not guarded)
+    // Alpha Wolf Convert
     let convertedId = null;
     if (playerAction.alphaConvert && !alphaUsed && biteTargets[0] && biteTargets[0] !== guardedId) {
       const t = getById(biteTargets[0]);
-      if (t) {
-        t.role = 'wolf';
-        convertedId = t.id;
-        setAlphaUsed(true);
-        addLog(`👑 Sói Đầu Đàn đã hóa sói thành công 【${t.name}】!`, 'role');
-      }
+      if (t) { t.role = 'wolf'; convertedId = t.id; setAlphaUsed(true); addLog(`👑 Sói Đầu Đàn hóa sói #${t.seat} ${t.name}!`, 'role', 'wolf'); }
     }
 
     // 5. Serial Killer
     let skTargetId = null;
     const sk = alive.find((p) => p.role === 'serial_killer');
     if (sk) {
-      if (sk.isMe) skTargetId = playerAction.skTargetId || null;
-      else {
-        const cands = alive.filter((p) => p.id !== sk.id);
-        skTargetId = cands[Math.floor(Math.random() * cands.length)]?.id || null;
-      }
+      skTargetId = sk.isMe ? playerAction.skTargetId : alive.filter((p) => p.id !== sk.id)[Math.floor(Math.random() * Math.max(1, alive.length - 1))]?.id;
     }
 
-    // 6. Witch (Heal hidden if guarded; Poison ignores Hunter trigger!)
+    // 6. Witch
     let witchSavedId = null;
     let witchPoisonId = null;
     const witch = alive.find((p) => p.role === 'witch');
@@ -321,44 +452,42 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
       if (witch.isMe) {
         if (playerAction.witchHeal && witchPotions.heal && biteTargets[0] && biteTargets[0] !== guardedId) {
           witchSavedId = biteTargets[0];
-          setWitchPotions((prev) => ({ ...prev, heal: false }));
+          setWitchPotions((p) => ({ ...p, heal: false }));
+          triggerTileVfx(witchSavedId, 'shield');
         }
         if (playerAction.witchPoisonId && witchPotions.poison) {
           witchPoisonId = playerAction.witchPoisonId;
-          setWitchPotions((prev) => ({ ...prev, poison: false }));
+          setWitchPotions((p) => ({ ...p, poison: false }));
+          triggerTileVfx(witchPoisonId, 'poison');
         }
-      } else if (witchPotions.heal && biteTargets[0] && biteTargets[0] !== guardedId && Math.random() < 0.45) {
+      } else if (witchPotions.heal && biteTargets[0] && biteTargets[0] !== guardedId && Math.random() < 0.4) {
         witchSavedId = biteTargets[0];
-        setWitchPotions((prev) => ({ ...prev, heal: false }));
+        setWitchPotions((p) => ({ ...p, heal: false }));
       }
     }
 
-    // Calculate Deaths
-    const deadTonight = []; // { player, cause: 'wolf'|'sk'|'poison'|'lover' }
-    const tryKill = (targetId, cause) => {
-      if (!targetId || targetId === convertedId) return;
-      const p = getById(targetId);
+    const deadTonight = [];
+    const tryKill = (tid, cause) => {
+      if (!tid || tid === convertedId) return;
+      const p = getById(tid);
       if (!p || !p.alive) return;
-      if (cause === 'wolf' && (targetId === guardedId || targetId === witchSavedId)) return;
-      if (cause === 'wolf' && p.elderShield) {
-        p.elderShield = false;
-        if (p.isMe) addLog('👴 Nội công Già Làng giúp bạn chịu được 1 lần Sói cắn!', 'role');
+      if (cause === 'wolf' && (tid === guardedId || tid === witchSavedId)) return;
+      if (cause === 'wolf' && p.role === 'half_wolf') {
+        p.role = 'wolf';
+        if (p.isMe) addLog('🐺 Huyết mạch Bán Sói thức tỉnh! Bạn đã biến thành Ma Sói!', 'role');
         return;
       }
-      if (p.hasTalisman && cause !== 'lover') {
-        p.hasTalisman = false;
-        if (p.isMe) addLog('🧿 Bùa Hộ Mệnh phát sáng! Bạn đã thoát chết trong gang tấc!', 'role');
-        return;
-      }
+      if (cause === 'wolf' && p.elderShield) { p.elderShield = false; return; }
+      if (p.hasTalisman && cause !== 'lover') { p.hasTalisman = false; triggerTileVfx(p.id, 'shield'); return; }
       p.alive = false;
       deadTonight.push({ player: p, cause });
+      triggerTileVfx(p.id, cause === 'poison' ? 'poison' : 'claw');
     };
 
     biteTargets.forEach((tid) => tryKill(tid, 'wolf'));
     if (skTargetId) tryKill(skTargetId, 'sk');
     if (witchPoisonId) tryKill(witchPoisonId, 'poison');
 
-    // Lover heartbreak chain
     if (currentLovers.length === 2) {
       const d1 = deadTonight.some((d) => d.player.id === currentLovers[0]);
       const d2 = deadTonight.some((d) => d.player.id === currentLovers[1]);
@@ -366,173 +495,88 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
       if (d2 && !d1) tryKill(currentLovers[0], 'lover');
     }
 
-    // Wolf Cub death triggers double bite next night
-    if (deadTonight.some((d) => d.player.role === 'wolf_cub')) {
-      setWolfCubEnraged(true);
-      addLog('🐾 Sói Con đã tử trận! Đêm tới đàn Sói cuồng nộ được cắn 2 người!', 'warn');
-    }
+    if (deadTonight.some((d) => d.player.role === 'wolf_cub')) setWolfCubEnraged(true);
 
     setPlayers(nextPlayers);
     setSelectedTarget(null);
     setSecondTarget(null);
 
     if (deadTonight.length === 0) {
-      addLog(`☀️ Bình minh Ngày ${dayNum}: Đêm qua bình yên, không ai tử vong!`, 'day');
-      setDeathBanner({ names: [], fx: DEATH_FX.find((f) => f.id === deathFxStyle) });
+      narrate(`Trời đã sáng! Ngày ${dayNum} bắt đầu — Đêm qua bình yên, không ai tử vong!`);
     } else {
-      const names = deadTonight.map((d) =>
-        revealOnDeath ? `${d.player.name} (${ROLES[d.player.role].icon} ${ROLES[d.player.role].name})` : d.player.name
-      );
-      addLog(`☀️ Bình minh Ngày ${dayNum}: Đêm qua đã có người ngã xuống — ${names.join(', ')}!`, 'death');
-      setDeathBanner({ names, fx: DEATH_FX.find((f) => f.id === deathFxStyle) });
+      const names = deadTonight.map((d) => `#${d.player.seat} ${d.player.name}${revealOnDeath ? ` (${ROLES[d.player.role].name})` : ''}`);
+      narrate(`Trời đã sáng! Đêm qua Ma Sói đã ra tay, người ngã xuống là: ${names.join(', ')}. Hãy thảo luận tìm hung thủ!`);
     }
 
-    // Check Hunter revenge (ONLY if bitten/sk, NOT poisoned!)
     const deadHunter = deadTonight.find((d) => d.player.role === 'hunter' && d.cause !== 'poison' && !villagePowersLost);
     if (deadHunter) {
-      if (deadHunter.player.isMe) {
-        setPhase('hunter_revenge');
-        addLog('🏹 Bạn là Thợ Săn vừa ngã xuống! Chọn 1 người để bắn kéo theo!', 'role');
-        return;
-      } else {
-        const aliveNow = nextPlayers.filter((p) => p.alive);
-        const shot = aliveNow[Math.floor(Math.random() * aliveNow.length)];
-        if (shot) {
-          shot.alive = false;
-          addLog(`🏹 Thợ Săn 【${deadHunter.player.name}】 trước khi chết đã bắn kéo theo 【${shot.name}】!`, 'death');
-        }
-      }
+      if (deadHunter.player.isMe) { setPhase('hunter_revenge'); return; }
+      const aliveNow = nextPlayers.filter((p) => p.alive);
+      const shot = aliveNow[Math.floor(Math.random() * aliveNow.length)];
+      if (shot) { shot.alive = false; triggerTileVfx(shot.id, 'lightning'); addLog(`🏹 Thợ Săn #${deadHunter.player.seat} bắn kéo theo #${shot.seat} ${shot.name}!`, 'death'); }
     }
 
-    const win = checkWinCondition(nextPlayers);
-    if (win) {
-      finishMatch(win, nextPlayers);
-      return;
-    }
-
-    // Start Day Discussion with AI chatter
-    setPhase('day_discuss');
-    setTimer(speedMode === 'blitz' ? 35 : 70);
-    const aliveBots = nextPlayers.filter((p) => p.alive && !p.isMe);
-    if (aliveBots.length >= 2) {
-      const b1 = aliveBots[Math.floor(Math.random() * aliveBots.length)];
-      const b2 = aliveBots.find((b) => b.id !== b1.id) || aliveBots[0];
-      const suspect = aliveBots[Math.floor(Math.random() * aliveBots.length)];
-      setTimeout(() => {
-        addLog(`💬 ${b1.name}: "Đêm qua sát khí rất nặng, ta nghi ngờ 【${suspect.name}】 có hành tung bất minh!"`, 'chat');
-      }, 900);
-      setTimeout(() => {
-        addLog(`💬 ${b2.name}: "Khoan vội kết luận! Tiên Tri hoặc Bảo Vệ có manh mối gì không?"`, 'chat');
-      }, 2100);
-    }
-  };
-
-  // ==================== HUNTER REVENGE & DAY VOTING ====================
-  const handleHunterShot = (targetId) => {
-    const nextPlayers = players.map((p) => (p.id === targetId ? { ...p, alive: false } : p));
-    const shot = players.find((p) => p.id === targetId);
-    addLog(`🏹 Thợ Săn tung mũi tên cuối cùng hạ gục 【${shot?.name}】!`, 'death');
-    setPlayers(nextPlayers);
     const win = checkWinCondition(nextPlayers);
     if (win) { finishMatch(win, nextPlayers); return; }
+
     setPhase('day_discuss');
-    setTimer(speedMode === 'blitz' ? 30 : 60);
-  };
-
-  const handleUseMirror = (targetId) => {
-    if (!ownedItems.mirror || itemUsed.mirror) return;
-    const t = players.find((p) => p.id === targetId);
-    if (!t) return;
-    setItemUsed((prev) => ({ ...prev, mirror: true }));
-    addLog(`🪞 Kính Chiếu Yêu phát quang! Vai trò của 【${t.name}】 là ${ROLES[t.role].icon} ${ROLES[t.role].name}!`, 'role');
-  };
-
-  const handleUseMegaphone = () => {
-    if (!ownedItems.megaphone || itemUsed.megaphone) return;
-    setItemUsed((prev) => ({ ...prev, megaphone: true }));
-    setTimer((t) => t + 20);
-    addLog(`📣 ${me?.name} kích hoạt Loa Truyền Thanh (+20s thảo luận)! Mọi đạo hữu đều chú ý lắng nghe!`, 'role');
+    setTimer(speedMode === 'blitz' ? 35 : 60);
+    const bots = nextPlayers.filter((p) => p.alive && !p.isMe);
+    if (bots.length >= 2) {
+      const b1 = bots[Math.floor(Math.random() * bots.length)];
+      const sus = bots[Math.floor(Math.random() * bots.length)];
+      setTimeout(() => addLog(`#${b1.seat} ${b1.name}: "Đêm qua sát khí nồng nặc, ta nghi ngờ #${sus.seat} ${sus.name}!"`, 'chat'), 1000);
+    }
   };
 
   const handleVote = (myVoteId) => {
     const nextPlayers = players.map((p) => ({ ...p }));
     const alive = nextPlayers.filter((p) => p.alive);
-    const votes = {}; // { targetId: count }
-
+    const votes = {};
     if (me?.alive && myVoteId && myVoteId !== 'skip') {
-      votes[myVoteId] = (votes[myVoteId] || 0) + 1;
+      votes[myVoteId] = (votes[myVoteId] || 0) + (me.role === 'mayor' ? 2 : 1);
     }
-
-    // Bots vote intelligently
     alive.filter((p) => !p.isMe).forEach((bot) => {
-      const cands = alive.filter((p) => p.id !== bot.id && (ROLES[bot.role].team !== 'wolf' || ROLES[p.role].team !== 'wolf'));
+      const cands = alive.filter((p) => p.id !== bot.id);
       const pick = cands[Math.floor(Math.random() * cands.length)];
-      if (pick) votes[pick.id] = (votes[pick.id] || 0) + 1;
+      if (pick) votes[pick.id] = (votes[pick.id] || 0) + (bot.role === 'mayor' ? 2 : 1);
     });
-
-    // Immunity card cancels 1 vote against player
     if (ownedItems.immunity && !itemUsed.immunity && votes['me'] > 0) {
       votes['me'] = Math.max(0, votes['me'] - 1);
       setItemUsed((prev) => ({ ...prev, immunity: true }));
-      addLog('🕊️ Thẻ Miễn Phiếu (Tịnh Tâm) đã hủy bỏ 1 phiếu bầu chống lại bạn!', 'role');
+      addLog('🕊️ Thẻ Miễn Phiếu hủy bỏ 1 phiếu chống lại bạn!', 'role');
     }
-
-    const sortedVotes = Object.entries(votes).sort((a, b) => b[1] - a[1]);
-    if (sortedVotes.length === 0 || (sortedVotes.length > 1 && sortedVotes[0][1] === sortedVotes[1][1])) {
-      addLog('⚖️ Biểu quyết HÒA PHIẾU! Hôm nay không có ai bị treo cổ.', 'day');
+    const sorted = Object.entries(votes).sort((a, b) => b[1] - a[1]);
+    if (!sorted.length || (sorted.length > 1 && sorted[0][1] === sorted[1][1])) {
+      narrate('Biểu quyết hòa phiếu! Hôm nay không ai bị treo cổ. Màn đêm lại buông xuống...');
     } else {
-      const [hungId, cnt] = sortedVotes[0];
+      const [hungId, cnt] = sorted[0];
       const hung = nextPlayers.find((p) => p.id === hungId);
       if (hung) {
         hung.alive = false;
-        addLog(
-          `⚖️ Đạo hữu 【${hung.name}】 nhận ${cnt} phiếu cao nhất và bị trục xuất! ${revealOnDeath ? `(Vai trò: ${ROLES[hung.role].icon} ${ROLES[hung.role].name})` : ''}`,
-          'death'
-        );
-
-        // Edge case: Elder hung by village -> Village loses all special powers!
-        if (hung.role === 'elder') {
-          setVillagePowersLost(true);
-          addLog('⚠️ Dân làng đã treo cổ nhầm GIÀ LÀNG! Toàn bộ năng lực đặc biệt phe Dân bị phong ấn!', 'warn');
-        }
-        if (hung.role === 'wolf_cub') {
-          setWolfCubEnraged(true);
-          addLog('🐾 Sói Con bị treo cổ! Đêm tới đàn Sói cuồng nộ được cắn 2 người!', 'warn');
-        }
-        // Lover dies with hung
-        if (lovers.includes(hung.id)) {
-          const otherId = lovers.find((id) => id !== hung.id);
-          const other = nextPlayers.find((p) => p.id === otherId);
-          if (other && other.alive) {
-            other.alive = false;
-            addLog(`💔 【${other.name}】 chết theo người tình 【${hung.name}】!`, 'death');
-          }
-        }
-
+        triggerTileVfx(hung.id, 'lightning');
+        narrate(`#${hung.seat} ${hung.name} nhận ${cnt} phiếu cao nhất và bị Thiên Lôi xử trảm${revealOnDeath ? ` — Chức vụ: ${ROLES[hung.role].name}` : ''}!`);
+        if (hung.role === 'elder') setVillagePowersLost(true);
+        if (hung.role === 'wolf_cub') setWolfCubEnraged(true);
         const win = checkWinCondition(nextPlayers, hung);
-        if (win) {
-          setPlayers(nextPlayers);
-          finishMatch(win, nextPlayers);
-          return;
-        }
+        if (win) { setPlayers(nextPlayers); finishMatch(win, nextPlayers); return; }
       }
     }
-
     setPlayers(nextPlayers);
-    const nextDay = dayNum + 1;
-    setDayNum(nextDay);
+    const nd = dayNum + 1;
+    setDayNum(nd);
     setSelectedTarget(null);
-    const aliveNonWolves = nextPlayers.filter((p) => p.alive && ROLES[p.role].team !== 'wolf');
-    setNightBitePreview(aliveNonWolves[Math.floor(Math.random() * aliveNonWolves.length)]?.id || null);
+    const nonW = nextPlayers.filter((p) => p.alive && ROLES[p.role].team !== 'wolf');
+    setNightBitePreview(nonW[Math.floor(Math.random() * nonW.length)]?.id || null);
     setPhase('night');
     setTimer(speedMode === 'blitz' ? 25 : 45);
-    addLog(`🌙 Đêm ${nextDay} buông xuống... Mọi khung chat bị khóa, các vai trò ban đêm bắt đầu hành động!`, 'system');
   };
 
   const sendChat = (e) => {
     e.preventDefault();
-    if (!chatInput.trim() || !me?.alive || phase === 'night') return;
-    addLog(`💬 ${me.name}: "${chatInput.trim()}"`, 'me_chat');
+    if (!chatInput.trim() || !me?.alive || phase === 'ended') return;
+    if (phase === 'night' && chatTab !== 'wolf') return;
+    addLog(`#${me.seat} ${me.name}: ${chatInput.trim()}`, 'me_chat', chatTab);
     setChatInput('');
   };
 
@@ -540,189 +584,322 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
   if (phase === 'lobby') {
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#faf7f0]/95 border border-[#cfc4ab] rounded-2xl p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#1c1f26] border border-slate-700 rounded-2xl p-4 text-white shadow-lg">
           <div className="flex items-center gap-3">
-            <button onClick={onExit} className="px-3 py-1.5 rounded-xl bg-[#eae5d8] hover:bg-[#ded7c5] text-[#1f2e3a] text-xs font-bold flex items-center gap-1 cursor-pointer">
+            <button onClick={onExit} className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer">
               <ArrowLeft className="w-3.5 h-3.5" /> Quay Lại
             </button>
             <div>
-              <h2 className="text-2xl font-bold text-[#1f2e3a]" style={{ fontFamily: "'Charm', cursive" }}>
-                🐺 Ma Sói Tu Tiên (Werewolf)
+              <h2 className="text-2xl font-bold text-amber-300" style={{ fontFamily: "'Charm', cursive" }}>
+                🐺 Ma Sói Tu Tiên — Wolvesville Cổ Phong
               </h2>
-              <p className="text-xs text-[#5e7180]">14 Vai Trò • 3 Phe (Dân Làng / Ma Sói / Phe Thứ Ba) • Vật Phẩm Tu Tiên</p>
+              <p className="text-xs text-slate-300">16 Chức Vụ • Trợ Lý Dẫn Chuyện AI • Chơi Online (Tạo Phòng / Ghép Trận) hoặc Đấu Với Máy</p>
             </div>
           </div>
-          <div className="px-3.5 py-1.5 rounded-full bg-[#1a4d4c] text-[#f4e4bc] text-xs font-bold flex items-center gap-1.5">
-            <Coins className="w-4 h-4 text-amber-300" />
-            Ngân Khố: {linhThach.toLocaleString('vi-VN')} Linh Thạch
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setShowRolesModal(true)} className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1 cursor-pointer">
+              <BookOpen className="w-3.5 h-3.5" /> Xem 16 Chức Vụ
+            </button>
+            <div className="flex rounded-xl overflow-hidden border border-slate-600 text-xs font-bold">
+              <button onClick={() => setPlayScope('ai')} className={`px-3 py-1.5 flex items-center gap-1 cursor-pointer ${playScope === 'ai' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'}`}>
+                <Bot className="w-3.5 h-3.5" /> Với Máy
+              </button>
+              <button onClick={() => setPlayScope('online')} className={`px-3 py-1.5 flex items-center gap-1 cursor-pointer ${playScope === 'online' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-300'}`}>
+                <Globe className="w-3.5 h-3.5" /> Phòng Online
+              </button>
+            </div>
+            <span className="px-3 py-1.5 rounded-full bg-slate-800 border border-amber-400/40 text-amber-300 text-xs font-bold flex items-center gap-1">
+              <Coins className="w-3.5 h-3.5" /> {linhThach.toLocaleString('vi-VN')} LT
+            </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Config Panel */}
-          <div className="lg:col-span-2 bg-[#faf7f0]/95 border border-[#cfc4ab] rounded-2xl p-5 space-y-4 shadow-sm">
-            <h3 className="font-bold text-sm text-[#1f2e3a] uppercase tracking-wider">1. Thiết Lập Phòng Chơi</h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* ONLINE ROOM WAITING LOBBY */}
+        {playScope === 'online' && activeRoom ? (
+          <div className="bg-[#1c1f26] border-2 border-amber-500/60 rounded-2xl p-5 text-white space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
               <div>
-                <label className="block text-xs font-bold text-[#4a637d] mb-1.5">Số lượng người chơi ({playerCount} người)</label>
-                <input
-                  type="range" min={6} max={16} value={playerCount}
-                  onChange={(e) => setPlayerCount(Number(e.target.value))}
-                  className="w-full accent-[#1a4d4c]"
-                />
-                <div className="text-[11px] text-[#5e7180] mt-1">
-                  {playerCount <= 8 ? 'Cân bằng 6–8: 2 Sói + Tiên Tri + Bảo Vệ + Phù Thủy + Thợ Săn' : playerCount <= 12 ? 'Cân bằng 9–12: 3 Sói (Sói Trùm/Con) + Già Làng + Thằng Ngố' : 'Cân bằng 13–16: 4 Sói đặc biệt + Cupid + Sát Nhân + Thằng Ngố'}
-                </div>
+                <div className="text-lg font-bold text-amber-300">{activeRoom.title} • Mã #{activeRoom.code}</div>
+                <div className="text-xs text-slate-300">Cược {activeRoom.stake} LT • Đạo hữu: {activeRoom.players.length}/{activeRoom.maxPlayers} (thiếu người sẽ tự bổ sung AI)</div>
               </div>
-
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-[#4a637d]">Chế Độ & Lật Bài</label>
-                <div className="flex gap-2">
-                  <button onClick={() => setSpeedMode('classic')} className={`flex-1 py-2 rounded-xl text-xs font-bold border cursor-pointer ${speedMode === 'classic' ? 'bg-[#1a4d4c] text-white border-[#1a4d4c]' : 'bg-[#f1ede2] text-[#1f2e3a] border-[#cfc4ab]'}`}>Cổ Điển</button>
-                  <button onClick={() => setSpeedMode('blitz')} className={`flex-1 py-2 rounded-xl text-xs font-bold border cursor-pointer ${speedMode === 'blitz' ? 'bg-[#a63d2d] text-white border-[#a63d2d]' : 'bg-[#f1ede2] text-[#1f2e3a] border-[#cfc4ab]'}`}>⚡ Tốc Độ Blitz</button>
-                </div>
-                <button
-                  onClick={() => setRevealOnDeath((v) => !v)}
-                  className="w-full py-1.5 rounded-xl bg-[#f1ede2] border border-[#cfc4ab] text-xs font-bold text-[#1f2e3a] cursor-pointer"
-                >
-                  Lật Vai Trò Khi Chết: {revealOnDeath ? '✅ BẬT (Reveal ON)' : '🔒 TẮT (Ẩn Vai)'}
-                </button>
+              <div className="flex gap-2">
+                <button onClick={leaveOnlineRoom} className="px-3 py-1.5 rounded-xl bg-slate-700 text-xs font-bold cursor-pointer">Rời Phòng</button>
+                {activeRoom.hostId === user?.id && (
+                  <button
+                    onClick={async () => {
+                      await apiFetch(`/api/game/rooms/${activeRoom.id}/start`, { method: 'POST', body: JSON.stringify({}) }).catch(() => {});
+                      startGame(activeRoom.players);
+                    }}
+                    className="px-4 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    🌙 Bắt Đầu Ván Ma Sói
+                  </button>
+                )}
               </div>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-[#4a637d] mb-1.5">Hiệu Ứng Treo Cổ / Chết</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {DEATH_FX.map((fx) => (
-                    <button
-                      key={fx.id}
-                      onClick={() => setDeathFxStyle(fx.id)}
-                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer ${deathFxStyle === fx.id ? 'bg-[#1f3a52] text-white border-[#1f3a52]' : 'bg-[#f1ede2] text-[#1f2e3a] border-[#cfc4ab]'}`}
-                    >
-                      {fx.label}
-                    </button>
-                  ))}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-2">
+                {activeRoom.players.map((p) => (
+                  <div key={p.id} className="p-2.5 rounded-xl bg-slate-800 border border-slate-700 flex items-center gap-2.5">
+                    <AvatarWithFrame src={p.avatar} alt={p.displayName} frameId={p.equippedFrame} size={42} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">{p.displayName}</div>
+                      <div className="text-[10px] text-amber-300">{p.id === activeRoom.hostId ? '👑 Chủ Phòng' : '✅ Sẵn Sàng'}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-col h-44 rounded-xl bg-slate-900 border border-slate-700 p-2.5">
+                <div className="flex-1 overflow-y-auto space-y-1 text-xs">
+                  {(activeRoom.messages || []).map((m) => <div key={m.id}><strong className="text-amber-300">{m.sender}:</strong> {m.text}</div>)}
+                </div>
+                <form onSubmit={sendRoomChat} className="flex gap-1.5 pt-2">
+                  <input value={roomChat} onChange={(e) => setRoomChat(e.target.value)} placeholder="Nhắn phòng..." className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs outline-none" />
+                  <button type="submit" className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white cursor-pointer"><Send className="w-3.5 h-3.5" /></button>
+                </form>
+              </div>
+            </div>
+          </div>
+        ) : playScope === 'online' ? (
+          <div className="space-y-4">
+            <div className="bg-[#1c1f26] border border-slate-700 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-white">
+              <span className="text-xs text-slate-300">Tạo phòng riêng mời bạn bè hoặc Ghép Trận Nhanh cùng các Đạo Hữu khác!</span>
+              <div className="flex gap-2">
+                <button onClick={quickMatchOnline} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"><Zap className="w-3.5 h-3.5" /> Ghép Trận Nhanh</button>
+                <button onClick={createOnlineRoom} className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"><Plus className="w-3.5 h-3.5" /> Tạo Phòng Ma Sói</button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {onlineRooms.length === 0 ? (
+                <div className="col-span-full p-8 text-center rounded-2xl bg-[#1c1f26] border border-dashed border-slate-600 text-xs text-slate-400">
+                  Chưa có phòng Ma Sói Online nào. Bấm <strong>Tạo Phòng</strong> hoặc <strong>Ghép Trận Nhanh</strong> ngay!
+                </div>
+              ) : (
+                onlineRooms.map((r) => (
+                  <div key={r.id} className="p-4 rounded-2xl bg-[#1c1f26] border border-slate-700 text-white flex flex-col justify-between gap-2">
+                    <div>
+                      <div className="flex justify-between items-center">
+                        <span className="font-bold text-sm text-amber-300">{r.title}</span>
+                        <span className="px-2 py-0.5 rounded bg-slate-800 text-xs">{r.players.length}/{r.maxPlayers}</span>
+                      </div>
+                      <div className="text-xs text-slate-400 mt-1">Chủ phòng: {r.hostName} • Cược {r.stake} LT</div>
+                    </div>
+                    <button onClick={() => joinOnlineRoom(r.id)} className="w-full py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">Vào Phòng #{r.code}</button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 bg-[#1c1f26] border border-slate-700 rounded-2xl p-5 text-white space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-amber-200 mb-1.5">Số người chơi ({playerCount} người — Lưới 4×4)</label>
+                  <input type="range" min={6} max={16} value={playerCount} onChange={(e) => setPlayerCount(Number(e.target.value))} className="w-full accent-amber-400" />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <button onClick={() => setSpeedMode('classic')} className={`flex-1 py-2 rounded-xl text-xs font-bold border cursor-pointer ${speedMode === 'classic' ? 'bg-indigo-600 border-indigo-400' : 'bg-slate-800 border-slate-600'}`}>Cổ Điển</button>
+                    <button onClick={() => setSpeedMode('blitz')} className={`flex-1 py-2 rounded-xl text-xs font-bold border cursor-pointer ${speedMode === 'blitz' ? 'bg-rose-600 border-rose-400' : 'bg-slate-800 border-slate-600'}`}>⚡ Blitz</button>
+                  </div>
+                  <button onClick={() => setRevealOnDeath((v) => !v)} className="w-full py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold cursor-pointer">
+                    Lật Chức Vụ Khi Chết: {revealOnDeath ? '✅ BẬT' : '🔒 TẮT'}
+                  </button>
                 </div>
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#4a637d] mb-1.5">Cược Linh Thạch (Thắng nhận x2.5)</label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1.5">
                   {[0, 20, 50, 100, 300].map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => setStake(s)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${stake === s ? 'bg-[#a63d2d] text-white border-[#a63d2d]' : 'bg-[#f1ede2] text-[#1f2e3a] border-[#cfc4ab]'}`}
-                    >
+                    <button key={s} onClick={() => setStake(s)} className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${stake === s ? 'bg-amber-500 text-slate-900 border-amber-300' : 'bg-slate-800 border-slate-600'}`}>
                       {s === 0 ? 'Miễn Phí' : `${s} LT`}
                     </button>
                   ))}
                 </div>
+                <button onClick={() => setVoiceNarrator((v) => !v)} className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                  {voiceNarrator ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+                  Giọng Dẫn Chuyện AI: {voiceNarrator ? 'BẬT' : 'TẮT'}
+                </button>
               </div>
+              <button onClick={() => startGame()} disabled={stake > 0 && linhThach < stake} className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-rose-600 hover:opacity-95 disabled:opacity-45 font-bold text-sm shadow-xl cursor-pointer">
+                🌙 Khai Cục Ma Sói Với Máy ({playerCount} Nhân Vật Tu Tiên)
+              </button>
             </div>
 
-            <button
-              onClick={startGame}
-              disabled={stake > 0 && linhThach < stake}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#1a4d4c] to-[#1f3a52] hover:opacity-95 disabled:opacity-45 text-[#f4e4bc] font-bold text-sm shadow-lg cursor-pointer transition"
-            >
-              🌙 Khai Cục Ma Sói Tu Tiên ({playerCount} Người {stake > 0 ? `• Cược ${stake} Linh Thạch` : '• Miễn Phí'})
-            </button>
-          </div>
-
-          {/* Xianxia Items Shop */}
-          <div className="bg-[#faf7f0]/95 border border-[#cfc4ab] rounded-2xl p-4 space-y-3 shadow-sm">
-            <h3 className="font-bold text-sm text-[#1f2e3a] uppercase tracking-wider">2. Pháp Bảo Bổ Trợ (1 Lần/Trận)</h3>
-            <div className="space-y-2">
+            <div className="bg-[#1c1f26] border border-slate-700 rounded-2xl p-4 text-white space-y-2.5">
+              <div className="text-xs font-bold text-amber-300 uppercase">Pháp Bảo Ma Sói (1 Lần/Trận)</div>
               {XIANXIA_ITEMS.map((it) => {
                 const has = Boolean(ownedItems[it.id]);
                 return (
-                  <div key={it.id} className="p-2.5 rounded-xl bg-[#f1ede2] border border-[#d6ccb4] flex items-center justify-between gap-2">
+                  <div key={it.id} className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-2">
                     <div>
-                      <div className="text-xs font-bold text-[#1f2e3a]">{it.icon} {it.name}</div>
-                      <div className="text-[10px] text-[#5e7180]">{it.desc}</div>
+                      <div className="text-xs font-bold">{it.icon} {it.name}</div>
+                      <div className="text-[10px] text-slate-400">{it.desc}</div>
                     </div>
-                    <button
-                      onClick={() => buyItem(it)}
-                      disabled={has || linhThach < it.cost}
-                      className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold shrink-0 cursor-pointer ${has ? 'bg-emerald-600 text-white' : 'bg-[#a63d2d] text-white disabled:opacity-40'}`}
-                    >
-                      {has ? 'Đã Trang Bị' : `${it.cost} LT`}
+                    <button onClick={() => buyItem(it)} disabled={has || linhThach < it.cost} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold shrink-0 cursor-pointer ${has ? 'bg-emerald-600' : 'bg-rose-600 disabled:opacity-40'}`}>
+                      {has ? 'Đã Có' : `${it.cost} LT`}
                     </button>
                   </div>
                 );
               })}
             </div>
           </div>
-        </div>
+        )}
+
+        {/* 16 ROLES VIEWER MODAL */}
+        <AnimatePresence>
+          {showRolesModal && (
+            <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onClick={() => setShowRolesModal(false)}>
+              <div className="w-full max-w-4xl max-h-[85vh] overflow-y-auto rounded-3xl bg-[#1c1f26] border-2 border-amber-500/60 p-5 text-white space-y-4" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+                  <h3 className="text-2xl font-bold text-amber-300" style={{ fontFamily: "'Charm', cursive" }}>📜 Danh Sách 16 Chức Vụ Ma Sói Tu Tiên</h3>
+                  <button onClick={() => setShowRolesModal(false)} className="p-1.5 rounded-full bg-slate-800 cursor-pointer"><X className="w-4 h-4" /></button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                  {Object.values(ROLES).map((r) => (
+                    <div key={r.id} className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700 flex flex-col items-center text-center gap-1.5">
+                      <img src={r.icon} alt={r.name} className="w-16 h-16 object-contain drop-shadow" />
+                      <div className="font-bold text-xs text-amber-200">{r.name}</div>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${r.team === 'wolf' ? 'bg-rose-600/30 text-rose-300' : r.team === 'solo' ? 'bg-purple-600/30 text-purple-300' : 'bg-emerald-600/30 text-emerald-300'}`}>
+                        {r.team === 'wolf' ? 'Phe Ma Sói' : r.team === 'solo' ? 'Phe Thứ Ba' : 'Phe Dân Làng'} • {r.sect}
+                      </span>
+                      <p className="text-[10px] text-slate-300 leading-relaxed">{r.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </AnimatePresence>
       </div>
     );
   }
 
+  // ==================== WOLVESVILLE-STYLE ACTIVE GAME SCREEN ====================
   const myRoleObj = ROLES[me?.role] || ROLES.villager;
   const isNight = phase === 'night';
+  const activeRoleIdsInMatch = [...new Set(players.map((p) => p.role))];
 
-  // ==================== RENDER ACTIVE MATCH ====================
   return (
-    <div className="space-y-3">
-      {/* HUD Bar */}
-      <div className={`rounded-2xl p-3.5 border-2 flex flex-wrap items-center justify-between gap-3 transition-colors ${isNight ? 'bg-[#0f172a] border-[#334155] text-slate-100' : 'bg-[#faf7f0] border-[#c4933b] text-[#1f2e3a]'}`}>
-        <div className="flex items-center gap-3">
-          <button onClick={() => setPhase('lobby')} className="px-3 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 text-xs font-bold flex items-center gap-1 cursor-pointer">
-            <ArrowLeft className="w-3.5 h-3.5" /> Rời Phòng
-          </button>
-          <div>
-            <div className="font-bold text-sm flex items-center gap-1.5">
-              {isNight ? <Moon className="w-4 h-4 text-indigo-300" /> : <Sun className="w-4 h-4 text-amber-500" />}
+    <div className="rounded-3xl overflow-hidden bg-[#1e2128] border-2 border-slate-700 shadow-2xl text-white">
+      <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
+        {/* ==================== LEFT SIDEBAR (WOLVESVILLE STYLE: TIMER + ROLE ICONS + NARRATOR + CHAT) ==================== */}
+        <div className="lg:col-span-4 bg-[#252830] border-r border-slate-700 flex flex-col">
+          {/* Top Timer Header */}
+          <div className="px-3.5 py-2.5 bg-[#1b1e24] border-b border-slate-700 flex items-center justify-between gap-2">
+            <button onClick={() => setPhase('lobby')} className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 cursor-pointer" title="Rời trận">
+              <X className="w-4 h-4" />
+            </button>
+            <div className="text-xs font-extrabold flex items-center gap-1.5 text-amber-300">
+              {isNight ? <Moon className="w-4 h-4 text-indigo-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
               <span>
-                {phase === 'night' ? `BAN ĐÊM • Đêm ${dayNum}` : phase === 'day_discuss' ? `BAN NGÀY ${dayNum} • Thảo Luận` : phase === 'day_vote' ? `BAN NGÀY ${dayNum} • Biểu Quyết` : phase === 'hunter_revenge' ? '🏹 Thợ Săn Phản Đòn' : '🏆 Kết Thúc Ván Đấu'}
+                {phase === 'night' ? `Ban Đêm ${dayNum}` : phase === 'day_discuss' ? `Thảo Luận ${dayNum}` : phase === 'day_vote' ? `Biểu Quyết ${dayNum}` : phase === 'hunter_revenge' ? 'Thợ Săn Bắn' : 'Kết Thúc'} • {timer}s
               </span>
             </div>
-            <div className="text-[11px] opacity-80">
-              Vai trò của bạn: <strong>{myRoleObj.icon} {myRoleObj.name}</strong> ({myRoleObj.sect}) • {me?.alive ? '🟢 Còn sống' : '💀 Đã tử trận'}
+            <div className="flex items-center gap-1">
+              <button onClick={() => setVoiceNarrator((v) => !v)} className="p-1.5 rounded-lg bg-slate-800 cursor-pointer" title="Bật/Tắt Giọng Quản Trò">
+                {voiceNarrator ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+              </button>
+              <button onClick={() => setShowRolesModal(true)} className="p-1.5 rounded-lg bg-slate-800 cursor-pointer" title="Xem 16 Chức Vụ">
+                <BookOpen className="w-3.5 h-3.5 text-amber-300" />
+              </button>
             </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2">
-          {ownedItems.megaphone && !itemUsed.megaphone && phase === 'day_discuss' && (
-            <button onClick={handleUseMegaphone} className="px-2.5 py-1 rounded-xl bg-amber-500 text-[#1f2e3a] text-[11px] font-bold cursor-pointer">
-              📣 Dùng Loa (+20s)
+          {/* Active Roles Icon Bar (Click any role to inspect!) */}
+          <div className="p-2.5 bg-[#1f2229] border-b border-slate-700">
+            <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-4 gap-1.5">
+              {activeRoleIdsInMatch.map((rid) => {
+                const r = ROLES[rid];
+                if (!r) return null;
+                return (
+                  <button
+                    key={rid}
+                    onClick={() => setInspectRole(r)}
+                    className={`p-1 rounded-xl border flex flex-col items-center cursor-pointer transition ${me?.role === rid ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-800/70 border-slate-700 hover:border-slate-500'}`}
+                    title={r.desc}
+                  >
+                    <img src={r.icon} alt={r.name} className="w-9 h-9 object-contain" />
+                    <span className="text-[9px] text-slate-200 truncate w-full text-center font-semibold">{r.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {inspectRole && (
+              <div className="mt-2 p-2 rounded-xl bg-slate-900/90 border border-amber-400/50 text-[11px] flex items-start justify-between gap-2">
+                <div>
+                  <strong className="text-amber-300">{inspectRole.name} ({inspectRole.sect}):</strong> {inspectRole.desc}
+                </div>
+                <button onClick={() => setInspectRole(null)} className="text-slate-400 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+              </div>
+            )}
+          </div>
+
+          {/* AI Narrator Box (Trợ Lý Dẫn Chuyện) */}
+          <div className="px-3 py-2 bg-gradient-to-r from-indigo-950/90 to-slate-900 border-b border-indigo-500/40 flex items-start gap-2">
+            <span className="text-lg shrink-0">🎙️</span>
+            <div className="text-[11px] text-indigo-100 leading-snug">
+              <strong className="text-amber-300">Trợ Lý Dẫn Chuyện:</strong> {narratorText}
+            </div>
+          </div>
+
+          {/* Day Chat / Wolf Chat Tabs */}
+          <div className="flex border-b border-slate-700 text-xs font-bold">
+            <button onClick={() => setChatTab('day')} className={`flex-1 py-2 cursor-pointer ${chatTab === 'day' ? 'bg-[#2e323c] text-white border-b-2 border-amber-400' : 'text-slate-400'}`}>
+              💬 Chat Ban Ngày
             </button>
-          )}
-          <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${isNight ? 'bg-indigo-600 text-white' : 'bg-[#1a4d4c] text-[#f4e4bc]'}`}>
-            ⏱ {timer}s
-          </span>
-        </div>
-      </div>
-
-      {/* Death VFX Banner */}
-      {deathBanner && phase !== 'night' && deathBanner.names.length > 0 && (
-        <div className="rounded-2xl bg-[#1e1b2e] border border-rose-500/60 px-4 py-2.5 text-xs text-rose-100 flex items-center justify-between gap-2">
-          <span>
-            <strong style={{ color: deathBanner.fx?.color }}>{deathBanner.fx?.label}</strong> — Đêm qua ngã xuống: <strong>{deathBanner.names.join(', ')}</strong>
-          </span>
-        </div>
-      )}
-
-      {/* Main Arena Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Players Circle / Grid */}
-        <div className={`lg:col-span-2 rounded-2xl p-4 border ${isNight ? 'bg-[#111827] border-[#334155] text-white' : 'bg-[#faf7f0]/95 border-[#cfc4ab] text-[#1f2e3a]'}`}>
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider">Danh Sách Đạo Hữu ({players.filter((p) => p.alive).length}/{players.length} sống)</span>
-            {ownedItems.mirror && !itemUsed.mirror && selectedTarget && (
-              <button onClick={() => handleUseMirror(selectedTarget)} className="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-[11px] font-bold cursor-pointer">
-                🪞 Dùng Kính Chiếu Yêu lên mục tiêu
+            {ROLES[me?.role]?.team === 'wolf' && (
+              <button onClick={() => setChatTab('wolf')} className={`flex-1 py-2 cursor-pointer ${chatTab === 'wolf' ? 'bg-rose-950/60 text-rose-200 border-b-2 border-rose-500' : 'text-slate-400'}`}>
+                🐺 Chat Ma Sói
               </button>
             )}
           </div>
 
+          {/* Chat Feed */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-1.5 text-xs max-h-[260px] lg:max-h-[300px]">
+            {logs
+              .filter((l) => l.channel === chatTab || l.kind === 'narrator' || l.kind === 'role' || l.kind === 'death')
+              .map((l) => (
+                <div
+                  key={l.id}
+                  className={`px-2.5 py-1.5 rounded-lg leading-snug ${
+                    l.kind === 'death'
+                      ? 'bg-rose-600/25 text-rose-200 font-semibold'
+                      : l.kind === 'role'
+                      ? 'bg-amber-500/20 text-amber-200 font-semibold'
+                      : l.kind === 'narrator'
+                      ? 'bg-indigo-600/20 text-indigo-200 italic'
+                      : l.kind === 'me_chat'
+                      ? 'bg-emerald-600/25 text-emerald-100'
+                      : 'bg-slate-800/70 text-slate-200'
+                  }`}
+                >
+                  {l.text}
+                </div>
+              ))}
+            <div ref={logEndRef} />
+          </div>
+
+          {/* Chat Input */}
+          <form onSubmit={sendChat} className="p-2.5 bg-[#1b1e24] border-t border-slate-700 flex gap-1.5">
+            <input
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              disabled={(isNight && chatTab !== 'wolf') || !me?.alive || phase === 'ended'}
+              placeholder={isNight && chatTab !== 'wolf' ? 'Ban đêm khóa chat làng...' : 'Nhập tin nhắn thảo luận...'}
+              className="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs outline-none disabled:opacity-45"
+            />
+            <button type="submit" disabled={(isNight && chatTab !== 'wolf') || !me?.alive} className="px-3 py-2 rounded-xl bg-indigo-600 disabled:opacity-40 cursor-pointer">
+              <Send className="w-3.5 h-3.5" />
+            </button>
+          </form>
+        </div>
+
+        {/* ==================== RIGHT PANEL (4x4 PLAYER GRID WITH LIVE TU LUYEN SKINS + VFX) ==================== */}
+        <div className="lg:col-span-8 p-3.5 flex flex-col justify-between bg-[#181b21]">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
             {players.map((p) => {
-              const r = ROLES[p.role];
+              const r = ROLES[p.role] || ROLES.villager;
               const showRole = p.isMe || phase === 'ended' || (!p.alive && revealOnDeath) || (ROLES[me?.role]?.team === 'wolf' && r.team === 'wolf');
               const isSelected = selectedTarget === p.id || secondTarget === p.id;
               return (
@@ -738,77 +915,74 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                       setSelectedTarget(p.id);
                     }
                   }}
-                  className={`p-3 rounded-xl border text-left transition relative cursor-pointer ${
+                  className={`relative rounded-xl overflow-hidden border-2 transition flex flex-col items-center justify-between h-36 sm:h-40 cursor-pointer ${
                     !p.alive
-                      ? 'opacity-45 bg-black/20 border-rose-900/40 grayscale'
+                      ? 'opacity-45 grayscale border-rose-900/60 bg-slate-900'
                       : isSelected
-                      ? 'border-amber-400 ring-2 ring-amber-400/60 bg-amber-500/15'
-                      : isNight
-                      ? 'bg-[#1e293b] border-[#334155] hover:border-indigo-400'
-                      : 'bg-[#f1ede2] border-[#cfc4ab] hover:border-[#1a4d4c]'
+                      ? 'border-amber-400 ring-2 ring-amber-400/70 scale-[1.02]'
+                      : 'border-slate-700 hover:border-sky-400'
                   }`}
+                  style={{
+                    background: isNight
+                      ? 'linear-gradient(180deg, #1e293b 0%, #0f172a 65%, #090d16 100%)'
+                      : 'linear-gradient(180deg, #6994ab 0%, #7da4b8 55%, #374151 100%)'
+                  }}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-lg">{showRole ? r.icon : '👤'}</span>
-                    {!p.alive && <span className="text-[10px] font-bold text-rose-500">💀 Chết</span>}
-                    {p.isMe && <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-bold">BẠN</span>}
+                  {/* Top Seat + Name Bar */}
+                  <div className="w-full px-2 py-1 bg-black/45 text-[11px] font-bold text-white truncate flex items-center justify-between">
+                    <span className="truncate">{p.seat} {p.name}</span>
+                    {p.isMe && <span className="px-1 rounded bg-emerald-600 text-[9px]">BẠN</span>}
                   </div>
-                  <div className="font-bold text-xs mt-1 truncate">{p.name}</div>
-                  <div className="text-[10px] opacity-75 truncate">{showRole ? r.name : 'Ẩn Danh'}</div>
-                  {lovers.includes(p.id) && (lovers.includes('me') || phase === 'ended') && (
-                    <span className="absolute top-1.5 right-1.5 text-xs">💘</span>
+
+                  {/* Equipped Tu Luyen Skin Character standing in the tile! */}
+                  <div className="relative flex-1 w-full flex items-end justify-center overflow-hidden">
+                    <img
+                      src={getSkinAsset(p.skinId || 'skin_default', 'stand', '/assets/thuymac/cultivator_stand.png')}
+                      alt={p.name}
+                      className="h-24 sm:h-28 w-auto object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
+                    />
+                  </div>
+
+                  {/* Role Medallion Badge in bottom-right */}
+                  {showRole && (
+                    <img src={r.icon} alt={r.name} className="absolute bottom-1 right-1 w-9 h-9 object-contain drop-shadow-lg z-20" title={r.name} />
                   )}
+                  {!p.alive && (
+                    <span className="absolute inset-0 flex items-center justify-center text-3xl bg-black/35 z-20">💀</span>
+                  )}
+
+                  {/* Animated Claw / Shield / Poison / Lightning VFX */}
+                  <PlayerTileVfx fx={tileVfxMap[p.id]} />
                 </button>
               );
             })}
           </div>
 
-          {/* Action Panel per Phase */}
-          <div className="mt-4 pt-3 border-t border-current/15 flex flex-wrap items-center justify-between gap-2">
-            {phase === 'ended' && winnerInfo ? (
-              <div className="w-full p-4 rounded-2xl bg-gradient-to-r from-[#1a4d4c] to-[#1f3a52] text-[#faf7f0] flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-lg font-bold text-amber-300">{winnerInfo.title}</div>
-                  <div className="text-xs opacity-90">{winnerInfo.desc}</div>
-                </div>
-                <button onClick={() => setPhase('lobby')} className="px-4 py-2 rounded-xl bg-amber-400 text-[#1f2e3a] text-xs font-extrabold flex items-center gap-1 cursor-pointer">
+          {/* Bottom Action Bar */}
+          <div className="mt-3 pt-3 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <img src={myRoleObj.icon} alt={myRoleObj.name} className="w-10 h-10 object-contain" />
+              <div className="text-xs">
+                <div className="font-bold text-amber-300">{myRoleObj.name} ({myRoleObj.sect})</div>
+                <div className="text-[10px] text-slate-300">{me?.alive ? 'Chọn 1 ô nhân vật phía trên để dùng kỹ năng / bỏ phiếu' : 'Bạn đã tử trận — đang theo dõi'}</div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {phase === 'ended' && winnerInfo ? (
+                <button onClick={() => setPhase('lobby')} className="px-5 py-2 rounded-xl bg-amber-400 text-slate-900 text-xs font-extrabold flex items-center gap-1 cursor-pointer">
                   <RotateCcw className="w-3.5 h-3.5" /> Chơi Ván Mới
                 </button>
-              </div>
-            ) : phase === 'night' ? (
-              <div className="w-full space-y-2">
-                <div className="text-xs text-indigo-200">
-                  {!me?.alive
-                    ? 'Bạn đã tử trận, hãy chờ màn đêm qua đi...'
-                    : me.role === 'seer'
-                    ? '🔮 Tiên Tri: Chọn 1 người để soi phe rồi bấm Xác Nhận Đêm.'
-                    : me.role === 'guard'
-                    ? `🛡️ Bảo Vệ: Chọn 1 người để bảo vệ (không chọn lại người đêm trước).`
-                    : me.role === 'witch'
-                    ? `🧪 Phù Thủy: ${nightBitePreview ? `Đêm nay 【${players.find((x) => x.id === nightBitePreview)?.name}】 bị Sói cắn!` : 'Chưa có dấu hiệu Sói cắn.'}`
-                    : ROLES[me.role]?.team === 'wolf'
-                    ? '🐺 Phe Ma Sói: Chọn 1 con mồi để cắn đêm nay!'
-                    : me.role === 'serial_killer'
-                    ? '🗡️ Sát Nhân: Chọn 1 mục tiêu để hạ sát đêm nay!'
-                    : me.role === 'cupid' && dayNum === 1
-                    ? '💘 Cupid: Bấm chọn 2 người bất kỳ để ghép thành Cặp Đôi!'
-                    : '🌙 Vai trò của bạn không có kỹ năng đêm. Hãy bấm Qua Đêm để sang Bình Minh.'}
-                </div>
-                <div className="flex flex-wrap gap-2">
+              ) : phase === 'night' ? (
+                <>
                   {me?.alive && me.role === 'witch' && witchPotions.heal && nightBitePreview && (
-                    <button onClick={() => resolveNight({ witchHeal: true })} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">
-                      💚 Dùng Bình Cứu ({players.find((x) => x.id === nightBitePreview)?.name})
-                    </button>
+                    <button onClick={() => resolveNight({ witchHeal: true })} className="px-3.5 py-2 rounded-xl bg-emerald-600 text-xs font-bold cursor-pointer">💚 Cứu Nạn Nhân</button>
                   )}
                   {me?.alive && me.role === 'witch' && witchPotions.poison && selectedTarget && (
-                    <button onClick={() => resolveNight({ witchPoisonId: selectedTarget })} className="px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold cursor-pointer">
-                      ☠️ Ném Bình Độc
-                    </button>
+                    <button onClick={() => resolveNight({ witchPoisonId: selectedTarget })} className="px-3.5 py-2 rounded-xl bg-purple-600 text-xs font-bold cursor-pointer">☠️ Ném Độc</button>
                   )}
                   {me?.alive && me.role === 'alpha_wolf' && !alphaUsed && selectedTarget && (
-                    <button onClick={() => resolveNight({ wolfTargetId: selectedTarget, alphaConvert: true })} className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer">
-                      👑 Hóa Sói Nạn Nhân (1 lần)
-                    </button>
+                    <button onClick={() => resolveNight({ wolfTargetId: selectedTarget, alphaConvert: true })} className="px-3.5 py-2 rounded-xl bg-rose-600 text-xs font-bold cursor-pointer">👑 Hóa Sói</button>
                   )}
                   <button
                     onClick={() =>
@@ -822,92 +996,68 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                         loverB: secondTarget
                       })
                     }
-                    className="px-5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold cursor-pointer"
                   >
-                    🌙 Xác Nhận Hành Động & Qua Đêm
+                    🌙 Xác Nhận & Qua Đêm
                   </button>
-                </div>
-              </div>
-            ) : phase === 'hunter_revenge' ? (
-              <button
-                onClick={() => selectedTarget && handleHunterShot(selectedTarget)}
-                disabled={!selectedTarget}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
-              >
-                🏹 Bắn Kéo Theo Mục Tiêu Đã Chọn
-              </button>
-            ) : phase === 'day_discuss' ? (
-              <div className="w-full flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-[#5e7180]">Thảo luận tìm Ma Sói trong khung chat bên phải, sau đó sang Biểu Quyết!</span>
-                <button onClick={() => { setPhase('day_vote'); setTimer(25); }} className="px-5 py-2 rounded-xl bg-[#a63d2d] text-white text-xs font-bold cursor-pointer">
-                  ⚖️ Chuyển Sang Biểu Quyết
-                </button>
-              </div>
-            ) : (
-              <div className="w-full flex flex-wrap items-center gap-2">
+                </>
+              ) : phase === 'hunter_revenge' ? (
                 <button
-                  onClick={() => handleVote(selectedTarget)}
-                  disabled={!selectedTarget || !me?.alive}
-                  className="px-5 py-2 rounded-xl bg-[#a63d2d] disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                  onClick={() => {
+                    if (!selectedTarget) return;
+                    triggerTileVfx(selectedTarget, 'lightning');
+                    const np = players.map((p) => (p.id === selectedTarget ? { ...p, alive: false } : p));
+                    setPlayers(np);
+                    const win = checkWinCondition(np);
+                    if (win) finishMatch(win, np);
+                    else { setPhase('day_discuss'); setTimer(45); }
+                  }}
+                  disabled={!selectedTarget}
+                  className="px-4 py-2 rounded-xl bg-rose-600 disabled:opacity-40 text-xs font-bold cursor-pointer"
                 >
-                  ⚖️ Bỏ Phiếu Treo Cổ ({players.find((p) => p.id === selectedTarget)?.name || 'Chưa chọn'})
+                  🏹 Bắn Kéo Theo
                 </button>
-                <button
-                  onClick={() => handleVote('skip')}
-                  className="px-4 py-2 rounded-xl bg-slate-600 text-white text-xs font-bold cursor-pointer"
-                >
-                  Bỏ Qua Phiếu
+              ) : phase === 'day_discuss' ? (
+                <button onClick={() => { setPhase('day_vote'); setTimer(25); }} className="px-5 py-2 rounded-xl bg-rose-600 text-xs font-bold cursor-pointer">
+                  ⚖️ Sang Biểu Quyết
                 </button>
-              </div>
-            )}
+              ) : (
+                <>
+                  <button onClick={() => handleVote(selectedTarget)} disabled={!selectedTarget || !me?.alive} className="px-4 py-2 rounded-xl bg-rose-600 disabled:opacity-40 text-xs font-bold cursor-pointer">
+                    ⚖️ Treo Cổ #{players.find((p) => p.id === selectedTarget)?.seat || '?'}
+                  </button>
+                  <button onClick={() => handleVote('skip')} className="px-4 py-2 rounded-xl bg-slate-700 text-xs font-bold cursor-pointer">
+                    Bỏ Qua
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-
-        {/* Log & Discussion Chat */}
-        <div className={`rounded-2xl border p-3.5 flex flex-col h-[430px] ${isNight ? 'bg-[#0f172a] border-[#334155] text-slate-100' : 'bg-[#faf7f0] border-[#cfc4ab] text-[#1f2e3a]'}`}>
-          <div className="text-xs font-bold uppercase tracking-wider pb-2 border-b border-current/15">
-            📜 Diễn Biến & Thảo Luận {isNight && '(Khóa Chat Ban Đêm)'}
-          </div>
-          <div className="flex-1 overflow-y-auto space-y-2 py-2.5 text-xs">
-            {logs.map((l) => (
-              <div
-                key={l.id}
-                className={`p-2 rounded-xl leading-relaxed ${
-                  l.kind === 'role'
-                    ? 'bg-indigo-600/20 border border-indigo-400/40 font-semibold'
-                    : l.kind === 'death'
-                    ? 'bg-rose-600/20 border border-rose-500/40 font-semibold'
-                    : l.kind === 'warn'
-                    ? 'bg-amber-500/20 border border-amber-400/40 font-semibold'
-                    : l.kind === 'me_chat'
-                    ? 'bg-emerald-600/20 border border-emerald-500/40'
-                    : 'bg-black/10'
-                }`}
-              >
-                {l.text}
-              </div>
-            ))}
-            <div ref={logEndRef} />
-          </div>
-          <form onSubmit={sendChat} className="pt-2 border-t border-current/15 flex gap-1.5">
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              disabled={isNight || !me?.alive || phase === 'ended'}
-              placeholder={isNight ? 'Ban đêm đã khóa khung chat...' : 'Nhập lập luận biện hộ / suy luận...'}
-              className="flex-1 px-3 py-2 rounded-xl bg-black/10 border border-current/20 text-xs outline-none disabled:opacity-50"
-            />
-            <button
-              type="submit"
-              disabled={isNight || !me?.alive || !chatInput.trim()}
-              className="px-3 py-2 rounded-xl bg-[#1a4d4c] disabled:opacity-40 text-white cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" />
-            </button>
-          </form>
         </div>
       </div>
+
+      {/* Roles Viewer Modal inside active game too */}
+      <AnimatePresence>
+        {showRolesModal && (
+          <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onClick={() => setShowRolesModal(false)}>
+            <div className="w-full max-w-4xl max-h-[85vh] overflow-y-auto rounded-3xl bg-[#1c1f26] border-2 border-amber-500/60 p-5 text-white space-y-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+                <h3 className="text-2xl font-bold text-amber-300" style={{ fontFamily: "'Charm', cursive" }}>📜 16 Chức Vụ Ma Sói Tu Tiên</h3>
+                <button onClick={() => setShowRolesModal(false)} className="p-1.5 rounded-full bg-slate-800 cursor-pointer"><X className="w-4 h-4" /></button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {Object.values(ROLES).map((r) => (
+                  <div key={r.id} className="p-3 rounded-2xl bg-slate-800 border border-slate-700 flex flex-col items-center text-center gap-1.5">
+                    <img src={r.icon} alt={r.name} className="w-14 h-14 object-contain" />
+                    <div className="font-bold text-xs text-amber-200">{r.name}</div>
+                    <p className="text-[10px] text-slate-300">{r.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

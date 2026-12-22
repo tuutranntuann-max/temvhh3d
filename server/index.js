@@ -711,6 +711,12 @@ function sanitizeUser(user) {
     ...rest,
     thuyMac,
     avatar: normalizedAvatar,
+    ownedFrames: Array.isArray(user.ownedFrames) ? user.ownedFrames : [],
+    equippedFrame: user.equippedFrame || null,
+    ownedTableSkins: Array.isArray(user.ownedTableSkins) ? user.ownedTableSkins : ['table_jade'],
+    equippedTableSkin: user.equippedTableSkin || 'table_jade',
+    ownedCardSkins: Array.isArray(user.ownedCardSkins) ? user.ownedCardSkins : ['card_seal'],
+    equippedCardSkin: user.equippedCardSkin || 'card_seal',
     verified: Boolean(user.verified || user.role === 'admin'),
     isOnline,
     lastActiveAt: lastSeenMs ? new Date(lastSeenMs).toISOString() : user.createdAt || null,
@@ -3219,6 +3225,41 @@ function getGameMaintenance(db) {
   return db.gameMaintenance;
 }
 
+const GAME_AVATAR_FRAMES = [
+  { id: 'frame_mecha', name: 'Cơ Giáp Máy Móc', rarity: 'Huyền Phẩm', priceLinhThach: 400, image: '/assets/thuymac/frames/frame_mecha.png', fx: 'pulse_cyan', desc: 'Khung cơ giáp tương lai phát sáng năng lượng xanh lam.' },
+  { id: 'frame_xianxia', name: 'Tu Tiên Tiên Hiệp', rarity: 'Địa Phẩm', priceLinhThach: 600, image: '/assets/thuymac/frames/frame_xianxia.png', fx: 'orbit_jade', desc: 'Bát Quái, Song Kiếm và Vân Mây Ngọc Bích xoay nhẹ.' },
+  { id: 'frame_demon', name: 'Ma Đạo Hắc Ám', rarity: 'Thiên Phẩm', priceLinhThach: 900, image: '/assets/thuymac/frames/frame_demon.png', fx: 'hellfire_glow', desc: 'Hắc Ma Giác rực cháy huyết hỏa tà dị uy áp.' },
+  { id: 'frame_divine_gold', name: 'Thần Thoại Kim Quang', rarity: 'Tiên Phẩm', priceLinhThach: 1200, image: '/assets/thuymac/frames/frame_divine_gold.png', fx: 'holy_shine', desc: 'Đôi cánh thiên thần kim quang cùng vầng thái dương rực rỡ.' },
+  { id: 'frame_astral', name: 'Ma Pháp Tinh Tú', rarity: 'Tiên Phẩm', priceLinhThach: 1500, image: '/assets/thuymac/frames/frame_astral.png', fx: 'astral_spin', desc: 'Vòng tinh tú nguyệt luân xoay chuyển cùng tinh thể tím.' },
+  { id: 'frame_phoenix', name: 'Phượng Hoàng Niết Bàn', rarity: 'Chí Tôn', priceLinhThach: 2500, image: null, fx: 'phoenix_wings', desc: 'Đôi Cánh Phượng Hoàng Lửa vỗ nhịp phát hào quang kim-đỏ rực rỡ!' }
+];
+
+const GAME_TABLE_SKINS = [
+  { id: 'table_jade', name: 'Bàn Ngọc Bích Cổ Điển', rarity: 'Mặc Định', priceLinhThach: 0, bgClass: 'from-[#0f3d3e] via-[#134e4a] to-[#0a292a]', borderColor: '#6d4c2f', accent: '#c4933b', desc: 'Mặt bàn ngọc bích cổ phong chuẩn Tiên Giới.' },
+  { id: 'table_ink_mountain', name: 'Bàn Thủy Mặc Sơn Hà', rarity: 'Tiên Phẩm', priceLinhThach: 500, bgClass: 'from-[#1e293b] via-[#334155] to-[#0f172a]', borderColor: '#94a3b8', accent: '#f8fafc', desc: 'Phong cách cổ họa thủy mặc trang nhã thanh tao.' },
+  { id: 'table_golden_dragon', name: 'Bàn Hoàng Kim Long Đế', rarity: 'Chí Tôn', priceLinhThach: 1200, bgClass: 'from-[#451a03] via-[#78350f] to-[#270e02]', borderColor: '#f59e0b', accent: '#fde047', desc: 'Long án hoàng kim tỏa đế khí uy nghiêm cho chủ phòng.' },
+  { id: 'table_blood_moon', name: 'Bàn Ma Vực Huyết Nguyệt', rarity: 'Siêu Thoát', priceLinhThach: 1800, bgClass: 'from-[#3b0712] via-[#580a1c] to-[#1a0308]', borderColor: '#e11d48', accent: '#fda4af', desc: 'Đấu trường huyết nguyệt rực cháy ma khí Độ Thế Ma Vực.' }
+];
+
+const GAME_CARD_SKINS = [
+  { id: 'card_seal', name: 'Lưng Bài Tiên Ấn', rarity: 'Mặc Định', priceLinhThach: 0, bg: 'from-[#133838] via-[#1a4d4c] to-[#0d2224]', border: '#c4933b', emblem: '仙', desc: 'Lưng bài ngọc bích khắc ấn Tiên cổ điển.' },
+  { id: 'card_black_dragon', name: 'Lưng Bài Hắc Long Họa Cổ', rarity: 'Tiên Phẩm', priceLinhThach: 400, bg: 'from-[#0f172a] via-[#1e293b] to-[#020617]', border: '#f59e0b', emblem: '龍', desc: 'Mực đen huyền bí khắc ấn Hắc Long Kim Quang.' },
+  { id: 'card_phoenix_flame', name: 'Lưng Bài Chu Tước Phượng Hoàng', rarity: 'Chí Tôn', priceLinhThach: 900, bg: 'from-[#7f1d1d] via-[#b91c1c] to-[#450a0a]', border: '#fde047', emblem: '鳳', desc: 'Hỏa diễm Chu Tước rực đỏ viền vàng ròng.' },
+  { id: 'card_cosmos_star', name: 'Lưng Bài Tinh Hà Cổ Thần', rarity: 'Siêu Thoát', priceLinhThach: 1500, bg: 'from-[#1e1b4b] via-[#4c1d95] to-[#0f172a]', border: '#e879f9', emblem: '星', desc: 'Tinh vân vũ trụ lấp lánh ánh tím huyền ảo.' }
+];
+
+// In-memory live Online Game Rooms for Đánh Bài Tu Tiên & Ma Sói Tu Tiên
+const onlineGameRooms = new Map();
+
+function pruneOldGameRooms() {
+  const cutoff = Date.now() - 45 * 60 * 1000;
+  for (const [id, room] of onlineGameRooms.entries()) {
+    if ((room.updatedAt || 0) < cutoff || (room.players || []).length === 0) {
+      onlineGameRooms.delete(id);
+    }
+  }
+}
+
 app.get('/api/game/config', (_req, res) => {
   const db = loadDb();
   const leaderboard = [...db.users]
@@ -3228,6 +3269,7 @@ app.get('/api/game/config', (_req, res) => {
       id: u.id,
       displayName: u.displayName,
       avatar: u.avatar,
+      equippedFrame: u.equippedFrame || null,
       realmName: (REALMS[u.realmId] || REALMS[0]).name,
       realmColor: (REALMS[u.realmId] || REALMS[0]).color,
       combatPower: computeUserPower(u, db),
@@ -3240,6 +3282,9 @@ app.get('/api/game/config', (_req, res) => {
     bosses: db.bosses,
     quests: db.quests,
     avatarPresets: db.avatarPresets,
+    avatarFrames: GAME_AVATAR_FRAMES,
+    tableSkins: GAME_TABLE_SKINS,
+    cardSkins: GAME_CARD_SKINS,
     techniques: THUY_MAC_TECHNIQUES,
     talents: THUY_MAC_TALENTS,
     sects: THUY_MAC_SECTS,
@@ -4197,6 +4242,207 @@ app.post('/api/game/minigame/settle', requireAuth, (req, res) => {
     linhThach: req.user.items.linhThach,
     message: note || (numericDelta >= 0 ? `Nhận +${numericDelta} Linh Thạch!` : `Cược ${numericDelta} Linh Thạch`)
   });
+});
+
+// ==================== GAME COSMETICS SHOP (AVATAR FRAMES / TABLE SKINS / CARD SKINS) ====================
+app.post('/api/game/cosmetics/buy', requireAuth, (req, res) => {
+  const { category, itemId } = req.body || {};
+  const catalog =
+    category === 'frame' ? GAME_AVATAR_FRAMES : category === 'table' ? GAME_TABLE_SKINS : category === 'card' ? GAME_CARD_SKINS : null;
+  if (!catalog) return res.status(400).json({ error: 'Danh mục vật phẩm không hợp lệ.' });
+  const item = catalog.find((x) => x.id === itemId);
+  if (!item) return res.status(404).json({ error: 'Không tìm thấy vật phẩm này.' });
+
+  const ownedKey = category === 'frame' ? 'ownedFrames' : category === 'table' ? 'ownedTableSkins' : 'ownedCardSkins';
+  const equipKey = category === 'frame' ? 'equippedFrame' : category === 'table' ? 'equippedTableSkin' : 'equippedCardSkin';
+
+  req.user[ownedKey] = Array.isArray(req.user[ownedKey]) ? req.user[ownedKey] : [];
+  if (req.user[ownedKey].includes(item.id)) {
+    return res.status(400).json({ error: 'Đạo hữu đã sở hữu vật phẩm này rồi!' });
+  }
+
+  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+  const cost = Number(item.priceLinhThach || 0);
+  if ((req.user.items.linhThach || 0) < cost) {
+    return res.status(400).json({ error: `Không đủ Linh Thạch! Cần ${cost.toLocaleString('vi-VN')} Linh Thạch.` });
+  }
+  req.user.items.linhThach = Math.max(0, (req.user.items.linhThach || 0) - cost);
+  req.user[ownedKey].push(item.id);
+  req.user[equipKey] = item.id;
+  appendThuyMacLog(req.user, 'milestone', `Mua vật phẩm 【${item.name}】 (-${cost.toLocaleString('vi-VN')} Linh Thạch)!`);
+  saveDb();
+  res.json({ user: sanitizeUser(req.user), message: `Đã sở hữu và trang bị 【${item.name}】!` });
+});
+
+app.post('/api/game/cosmetics/equip', requireAuth, (req, res) => {
+  const { category, itemId } = req.body || {};
+  const ownedKey = category === 'frame' ? 'ownedFrames' : category === 'table' ? 'ownedTableSkins' : category === 'card' ? 'ownedCardSkins' : null;
+  const equipKey = category === 'frame' ? 'equippedFrame' : category === 'table' ? 'equippedTableSkin' : category === 'card' ? 'equippedCardSkin' : null;
+  if (!ownedKey) return res.status(400).json({ error: 'Danh mục không hợp lệ.' });
+
+  if (category === 'frame' && !itemId) {
+    req.user.equippedFrame = null;
+    saveDb();
+    return res.json({ user: sanitizeUser(req.user), message: 'Đã tháo Khung Avatar.' });
+  }
+
+  const defaults = category === 'table' ? ['table_jade'] : category === 'card' ? ['card_seal'] : [];
+  const owned = [...new Set([...defaults, ...(Array.isArray(req.user[ownedKey]) ? req.user[ownedKey] : [])])];
+  if (!owned.includes(itemId)) {
+    return res.status(400).json({ error: 'Bạn chưa sở hữu vật phẩm này!' });
+  }
+  req.user[equipKey] = itemId;
+  saveDb();
+  res.json({ user: sanitizeUser(req.user), message: 'Đã trang bị thành công!' });
+});
+
+// ==================== ONLINE ROOMS & MATCHMAKING (ĐÁNH BÀI & MA SÓI) ====================
+function buildRoomPlayer(u) {
+  return {
+    id: u.id,
+    displayName: u.displayName || u.username || 'Đạo Hữu',
+    avatar: normalizePublicUrl(u.avatar) || '/assets/skins/standing_default.jpg',
+    equippedFrame: u.equippedFrame || null,
+    equippedSkin: u.equippedSkin || 'skin_default',
+    realmName: (REALMS[u.realmId] || REALMS[0]).name,
+    ready: true,
+    joinedAt: Date.now()
+  };
+}
+
+app.get('/api/game/rooms', requireAuth, (req, res) => {
+  pruneOldGameRooms();
+  const gameType = String(req.query.gameType || '');
+  const list = [...onlineGameRooms.values()]
+    .filter((r) => !gameType || r.gameType === gameType)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  res.json({ rooms: list });
+});
+
+app.post('/api/game/rooms/create', requireAuth, (req, res) => {
+  pruneOldGameRooms();
+  const { gameType = 'card', mode = 'tlmn', stake = 50, maxPlayers = 4, title = '', speedMode = 'classic', revealOnDeath = true } = req.body || {};
+  const id = `room_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const room = {
+    id,
+    code,
+    gameType,
+    mode,
+    stake: Math.max(0, Number(stake) || 0),
+    maxPlayers: Math.max(2, Math.min(16, Number(maxPlayers) || (gameType === 'werewolf' ? 9 : 4))),
+    title: title.trim() || (gameType === 'werewolf' ? `Phòng Ma Sói #${code}` : `Sòng Bài Tiên Giới #${code}`),
+    speedMode,
+    revealOnDeath: Boolean(revealOnDeath),
+    hostId: req.user.id,
+    hostName: req.user.displayName,
+    hostTableSkin: req.user.equippedTableSkin || 'table_jade',
+    hostCardSkin: req.user.equippedCardSkin || 'card_seal',
+    status: 'waiting', // 'waiting' | 'playing'
+    players: [buildRoomPlayer(req.user)],
+    messages: [{ id: `m_${Date.now()}`, sender: 'Hệ Thống', text: `Chủ phòng ${req.user.displayName} đã mở phòng #${code}!`, time: new Date().toISOString() }],
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  onlineGameRooms.set(id, room);
+  res.json({ room });
+});
+
+app.post('/api/game/rooms/match', requireAuth, (req, res) => {
+  pruneOldGameRooms();
+  const { gameType = 'card', mode = 'tlmn', stake = 50, maxPlayers = 4 } = req.body || {};
+  let room = [...onlineGameRooms.values()].find(
+    (r) =>
+      r.gameType === gameType &&
+      r.status === 'waiting' &&
+      (!mode || r.mode === mode) &&
+      r.players.length < r.maxPlayers &&
+      !r.players.some((p) => p.id === req.user.id)
+  );
+  if (!room) {
+    const id = `room_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    room = {
+      id,
+      code,
+      gameType,
+      mode,
+      stake: Math.max(0, Number(stake) || 0),
+      maxPlayers: Math.max(2, Math.min(16, Number(maxPlayers) || (gameType === 'werewolf' ? 9 : 4))),
+      title: gameType === 'werewolf' ? `Ghép Nhanh Ma Sói #${code}` : `Ghép Nhanh Bài #${code}`,
+      speedMode: 'classic',
+      revealOnDeath: true,
+      hostId: req.user.id,
+      hostName: req.user.displayName,
+      hostTableSkin: req.user.equippedTableSkin || 'table_jade',
+      hostCardSkin: req.user.equippedCardSkin || 'card_seal',
+      status: 'waiting',
+      players: [buildRoomPlayer(req.user)],
+      messages: [{ id: `m_${Date.now()}`, sender: 'Hệ Thống', text: `${req.user.displayName} đã tạo phòng ghép trận nhanh #${code}!`, time: new Date().toISOString() }],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    onlineGameRooms.set(id, room);
+  } else {
+    room.players.push(buildRoomPlayer(req.user));
+    room.messages.push({ id: `m_${Date.now()}`, sender: 'Hệ Thống', text: `${req.user.displayName} đã ghép trận vào phòng!`, time: new Date().toISOString() });
+    room.updatedAt = Date.now();
+  }
+  res.json({ room });
+});
+
+app.get('/api/game/rooms/:roomId', requireAuth, (req, res) => {
+  const room = onlineGameRooms.get(req.params.roomId);
+  if (!room) return res.status(404).json({ error: 'Phòng không tồn tại hoặc đã đóng.' });
+  res.json({ room });
+});
+
+app.post('/api/game/rooms/:roomId/join', requireAuth, (req, res) => {
+  const room = onlineGameRooms.get(req.params.roomId);
+  if (!room) return res.status(404).json({ error: 'Phòng không tồn tại hoặc đã đóng.' });
+  if (!room.players.some((p) => p.id === req.user.id)) {
+    if (room.players.length >= room.maxPlayers) return res.status(400).json({ error: 'Phòng đã đầy!' });
+    room.players.push(buildRoomPlayer(req.user));
+    room.messages.push({ id: `m_${Date.now()}`, sender: 'Hệ Thống', text: `${req.user.displayName} đã tham gia phòng!`, time: new Date().toISOString() });
+    room.updatedAt = Date.now();
+  }
+  res.json({ room });
+});
+
+app.post('/api/game/rooms/:roomId/leave', requireAuth, (req, res) => {
+  const room = onlineGameRooms.get(req.params.roomId);
+  if (!room) return res.json({ ok: true });
+  room.players = room.players.filter((p) => p.id !== req.user.id);
+  if (room.players.length === 0) {
+    onlineGameRooms.delete(room.id);
+  } else {
+    if (room.hostId === req.user.id) {
+      room.hostId = room.players[0].id;
+      room.hostName = room.players[0].displayName;
+    }
+    room.updatedAt = Date.now();
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/game/rooms/:roomId/chat', requireAuth, (req, res) => {
+  const room = onlineGameRooms.get(req.params.roomId);
+  if (!room) return res.status(404).json({ error: 'Phòng không tồn tại.' });
+  const text = String(req.body?.text || '').trim().slice(0, 240);
+  if (text) {
+    room.messages = [...room.messages.slice(-50), { id: `m_${Date.now()}`, sender: req.user.displayName, senderId: req.user.id, text, time: new Date().toISOString() }];
+    room.updatedAt = Date.now();
+  }
+  res.json({ room });
+});
+
+app.post('/api/game/rooms/:roomId/start', requireAuth, (req, res) => {
+  const room = onlineGameRooms.get(req.params.roomId);
+  if (!room) return res.status(404).json({ error: 'Phòng không tồn tại.' });
+  room.status = 'playing';
+  room.startedAt = Date.now();
+  room.updatedAt = Date.now();
+  res.json({ room });
 });
 
 app.post('/api/game/thuymac/path', requireAuth, (req, res) => {
