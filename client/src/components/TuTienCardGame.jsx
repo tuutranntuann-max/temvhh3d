@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import confetti from 'canvas-confetti';
 import { ArrowLeft, Coins, RotateCcw, Globe, Bot, Users, Plus, Zap, Clock, Send } from 'lucide-react';
 import { apiFetch } from '../api';
 import AvatarWithFrame from './AvatarWithFrame';
@@ -219,12 +220,15 @@ function evaluatePhomHand(cards) {
   return { melds, deadwood, deadScore };
 }
 
-// ==================== 52-CARD SLICED PNG COMPONENT ====================
-function XianxiaCard({ card, selected, hidden, small, onClick, highlight, cardSkinId = 'card_seal' }) {
+// ==================== 52-CARD SLICED PNG COMPONENT WITH 3D DEAL & SLAM MOTION ====================
+function XianxiaCard({ card, selected, hidden, small, onClick, highlight, cardSkinId = 'card_seal', dealIndex = 0, slamFrom = null }) {
   const backSkin = CARD_BACK_MAP[cardSkinId] || CARD_BACK_MAP.card_seal;
   if (hidden) {
     return (
-      <div
+      <motion.div
+        initial={{ opacity: 0, scale: 0.7, rotateY: 90 }}
+        animate={{ opacity: 1, scale: 1, rotateY: 0 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 24, delay: Math.min(0.4, dealIndex * 0.03) }}
         className={`${small ? 'w-10 h-16' : 'w-14 h-22 sm:w-16 sm:h-26'} rounded-xl border-2 bg-gradient-to-br ${backSkin.bg} shadow-md flex items-center justify-center relative overflow-hidden select-none shrink-0`}
         style={{ borderColor: backSkin.border }}
       >
@@ -232,20 +236,39 @@ function XianxiaCard({ card, selected, hidden, small, onClick, highlight, cardSk
         <span className="text-[#f4e4bc] text-base sm:text-lg font-bold opacity-90" style={{ fontFamily: "'Charm', cursive" }}>
           {backSkin.emblem}
         </span>
-      </div>
+      </motion.div>
     );
   }
   return (
     <motion.button
       type="button"
+      layout
       onClick={onClick}
-      whileHover={{ y: -6 }}
-      animate={{ y: selected ? -16 : 0 }}
-      className={`${small ? 'w-11 h-18' : 'w-14 h-24 sm:w-16 sm:h-28'} rounded-lg overflow-hidden shadow-lg relative select-none cursor-pointer transition shrink-0 bg-[#f6f1e5] ${
+      initial={
+        slamFrom
+          ? { opacity: 0, y: slamFrom === 'player' ? 95 : -95, scale: 1.38, rotate: (dealIndex - 1) * 10 }
+          : { opacity: 0, y: -70, scale: 0.72, rotate: -10 }
+      }
+      animate={{
+        opacity: 1,
+        y: selected ? -16 : 0,
+        scale: 1,
+        rotate: slamFrom ? (dealIndex - 1) * 3 : 0
+      }}
+      exit={{ opacity: 0, y: -45, scale: 0.75 }}
+      whileHover={{ y: selected ? -20 : -8, scale: 1.05 }}
+      whileTap={{ scale: 0.94 }}
+      transition={{
+        type: 'spring',
+        stiffness: slamFrom ? 420 : 320,
+        damping: slamFrom ? 22 : 24,
+        delay: slamFrom ? dealIndex * 0.04 : Math.min(0.45, dealIndex * 0.025)
+      }}
+      className={`${small ? 'w-11 h-18' : 'w-14 h-24 sm:w-16 sm:h-28'} rounded-lg overflow-hidden shadow-lg relative select-none cursor-pointer shrink-0 bg-[#f6f1e5] ${
         selected
-          ? 'ring-2 ring-amber-400 shadow-amber-400/50 -translate-y-3'
+          ? 'ring-2 ring-amber-400 shadow-[0_12px_26px_rgba(251,191,36,0.55)] z-20'
           : highlight
-          ? 'ring-2 ring-emerald-400'
+          ? 'ring-2 ring-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.45)]'
           : 'hover:ring-1 hover:ring-amber-300/70'
       }`}
     >
@@ -302,6 +325,23 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
   const [pokerRound, setPokerRound] = useState(1);
   const [resultBanner, setResultBanner] = useState(null);
   const [settling, setSettling] = useState(false);
+  const [lastPlayFrom, setLastPlayFrom] = useState('player'); // 'player' | 'bot'
+  const [playBurstId, setPlayBurstId] = useState(0);
+  const [tableShake, setTableShake] = useState(false);
+  const [comboSplash, setComboSplash] = useState(null); // { label, color }
+
+  const triggerCardPlayFx = (from, comboLabel = '', heavy = false) => {
+    setLastPlayFrom(from);
+    setPlayBurstId((n) => n + 1);
+    if (heavy) {
+      setTableShake(true);
+      setTimeout(() => setTableShake(false), 360);
+    }
+    if (comboLabel) {
+      setComboSplash({ label: comboLabel, id: Date.now() });
+      setTimeout(() => setComboSplash(null), 1150);
+    }
+  };
 
   const linhThach = user?.items?.linhThach || 0;
   // Host's table skin & card back skin!
@@ -426,6 +466,10 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     setPhase('ended');
     setResultBanner({ win, delta, text });
     setStatusMsg(text);
+    if (win) {
+      confetti({ particleCount: 75, spread: 75, origin: { y: 0.6 } });
+      triggerCardPlayFx('player', delta > 0 ? `🏆 +${delta} LINH THẠCH!` : '🏆 CHIẾN THẮNG!', true);
+    }
     if (delta !== 0) await settleLinhThach(delta, text);
   };
 
@@ -543,6 +587,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     const usedIds = new Set(chosen.cards.map((c) => c.id));
     const nextBot = sorted.filter((c) => !usedIds.has(c.id));
     setBotHand(nextBot); setTableCards(chosen.cards); setTableCombo(chosen);
+    triggerCardPlayFx('bot', chosen.type === 'quad' || chosen.type === 'consec_pairs' || chosen.type === 'straight' ? `⚡ ${chosen.label.toUpperCase()}!` : '', chosen.cards.length >= 3);
     if (isSamDecl) { endGame(false, -stake * 3, `💀 Bị chặn Báo Sâm bằng ${chosen.label}! Đền Sâm -${stake * 3} LT.`); return; }
     if (nextBot.length === 0) { endGame(false, -stake, `💀 Đối thủ đã hết bài trước! Bạn thua -${stake} Linh Thạch.`); return; }
     setTurn('player');
@@ -560,6 +605,8 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     }
     const nextHand = playerHand.filter((c) => !selectedIds.includes(c.id));
     setPlayerHand(nextHand); setSelectedIds([]); setTableCards(combo.cards); setTableCombo(combo);
+    const isHeavy = combo.type === 'quad' || combo.type === 'consec_pairs' || combo.type === 'straight' || combo.high === 15;
+    triggerCardPlayFx('player', isHeavy ? `🔥 ${combo.label.toUpperCase()}!` : '', isHeavy);
     if (nextHand.length === 0) {
       const reward = samDeclared ? stake * 3 : stake;
       endGame(true, reward, samDeclared ? `🏆 BÁO SÂM THÀNH CÔNG (+${reward} LT)!` : `🏆 Bạn về nhất! Thắng +${reward} Linh Thạch!`);
@@ -870,11 +917,41 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
         </div>
       </div>
 
-      {/* Host's Equipped Table Skin */}
-      <div
+      {/* Host's Equipped Table Skin with Impact Shake + Shockwave + Combo Cut-In */}
+      <motion.div
+        animate={tableShake ? { x: [0, -8, 8, -5, 5, 0], y: [0, 4, -4, 2, 0] } : { x: 0, y: 0 }}
+        transition={{ duration: 0.34 }}
         className={`rounded-3xl border-4 bg-gradient-to-b ${tableSkin.bg} p-4 sm:p-6 shadow-2xl text-[#faf7f0] space-y-5 relative overflow-hidden`}
         style={{ borderColor: tableSkin.border }}
       >
+        {/* Dramatic Combo Cut-In Banner */}
+        <AnimatePresence>
+          {comboSplash && (
+            <motion.div
+              key={comboSplash.id}
+              initial={{ opacity: 0, scale: 0.55, y: 20 }}
+              animate={{ opacity: 1, scale: 1.08, y: 0 }}
+              exit={{ opacity: 0, scale: 1.3, y: -25 }}
+              transition={{ duration: 0.32 }}
+              className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-40 flex justify-center pointer-events-none"
+            >
+              <div className="px-7 py-2.5 rounded-full bg-gradient-to-r from-[#a63d2d] via-[#d97706] to-[#a63d2d] border-2 border-amber-200 shadow-[0_0_35px_rgba(251,191,36,0.9)] text-xl sm:text-2xl font-extrabold text-white tracking-wide" style={{ fontFamily: "'Charm', cursive" }}>
+                {comboSplash.label}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Smooth Turn Timer Bar */}
+        {phase === 'playing' && (
+          <div className="w-full h-1.5 rounded-full bg-black/35 overflow-hidden">
+            <motion.div
+              animate={{ width: `${(turnSecondsLeft / TURN_SECONDS) * 100}%` }}
+              transition={{ duration: 0.85, ease: 'linear' }}
+              className={`h-full ${turnSecondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-amber-300 to-emerald-400'}`}
+            />
+          </div>
+        )}
         {/* Opponent Seat: Avatar + Frame + Hidden Card Fan NEXT to Avatar (opponents cannot see faces!) */}
         <div className="flex flex-wrap items-center justify-center gap-3 bg-black/25 rounded-2xl px-4 py-3 border border-white/10">
           <AvatarWithFrame src={opponentPlayer.avatar} alt={opponentPlayer.displayName} frameId={opponentPlayer.equippedFrame} size={52} />
@@ -895,16 +972,27 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
           )}
         </div>
 
-        {/* Center Table */}
-        <div className="min-h-[125px] rounded-2xl bg-black/25 border border-[#c4933b]/35 p-4 flex flex-col items-center justify-center gap-2">
-          <div className="text-xs text-amber-200 font-semibold text-center">{statusMsg}</div>
+        {/* Center Table with Golden Shockwave Ring on Card Slam */}
+        <div className="min-h-[135px] rounded-2xl bg-black/25 border border-[#c4933b]/35 p-4 flex flex-col items-center justify-center gap-2 relative overflow-hidden">
+          {playBurstId > 0 && (
+            <motion.div
+              key={playBurstId}
+              initial={{ scale: 0.25, opacity: 0.9 }}
+              animate={{ scale: 2.4, opacity: 0 }}
+              transition={{ duration: 0.55, ease: 'easeOut' }}
+              className="absolute w-32 h-32 rounded-full border-4 border-amber-300/80 shadow-[0_0_25px_rgba(251,191,36,0.8)] pointer-events-none"
+            />
+          )}
+          <div className="text-xs text-amber-200 font-semibold text-center relative z-10">{statusMsg}</div>
           {(mode === 'tlmn' || mode === 'tlmb' || mode === 'samloc') && (
-            <div className="flex flex-wrap justify-center gap-1.5 mt-1">
-              {tableCards.length > 0 ? (
-                tableCards.map((c) => <XianxiaCard key={c.id} card={c} small cardSkinId={activeCardSkinId} />)
-              ) : (
-                <span className="text-xs text-white/55 italic">Bàn trống — Bạn được đánh bất kỳ bộ bài hợp lệ nào</span>
-              )}
+            <div className="flex flex-wrap justify-center gap-1.5 mt-1 relative z-10">
+              <AnimatePresence mode="popLayout">
+                {tableCards.length > 0 ? (
+                  tableCards.map((c, idx) => <XianxiaCard key={c.id} card={c} small cardSkinId={activeCardSkinId} dealIndex={idx} slamFrom={lastPlayFrom} />)
+                ) : (
+                  <span className="text-xs text-white/55 italic">Bàn trống — Bạn được đánh bất kỳ bộ bài hợp lệ nào</span>
+                )}
+              </AnimatePresence>
             </div>
           )}
           {mode === 'phom' && (
@@ -964,10 +1052,12 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
             </div>
           ) : (
             <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 pt-3">
-              {playerHand.map((c) => {
-                const inPhom = mode === 'phom' && phomEval?.melds.some((m) => m.cards.some((mc) => mc.id === c.id));
-                return <XianxiaCard key={c.id} card={c} selected={selectedIds.includes(c.id)} highlight={inPhom} onClick={() => toggleSelect(c.id)} cardSkinId={activeCardSkinId} />;
-              })}
+              <AnimatePresence mode="popLayout">
+                {playerHand.map((c, idx) => {
+                  const inPhom = mode === 'phom' && phomEval?.melds.some((m) => m.cards.some((mc) => mc.id === c.id));
+                  return <XianxiaCard key={c.id} card={c} dealIndex={idx} selected={selectedIds.includes(c.id)} highlight={inPhom} onClick={() => toggleSelect(c.id)} cardSkinId={activeCardSkinId} />;
+                })}
+              </AnimatePresence>
             </div>
           )}
 
@@ -1025,7 +1115,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
             )}
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

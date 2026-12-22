@@ -41,11 +41,81 @@
 .hh-card {
   background-color: #161820;
   border: 1px solid #242836;
-  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.28s ease;
 }
 
 .hh-card:hover {
-  border-color: #3d4358;
+  border-color: rgba(245, 158, 11, 0.45);
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px -10px rgba(0, 0, 0, 0.72), 0 0 18px -4px rgba(245, 158, 11, 0.22);
+}
+
+/* ==================== GLOBAL TACTILE MICRO-ANIMATIONS (WEB + GAME) ==================== */
+button:not(:disabled),
+a[class*="rounded"] {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+@keyframes temvFadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes temvGentleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes temvShimmerSweep {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.temv-animate-enter {
+  animation: temvFadeSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.temv-float {
+  animation: temvGentleFloat 3.4s ease-in-out infinite;
+}
+
+.temv-shimmer-gold {
+  background-size: 200% auto;
+  animation: temvShimmerSweep 4.5s linear infinite;
+}
+
+.hh-card img,
+.temv-hover-zoom img {
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hh-card:hover img {
+  transform: scale(1.045);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @keyframes temv-marquee {

@@ -1675,15 +1675,18 @@ export default function TuLuyenPage() {
               (item.id === 'lich_luyen' && lichLuyenOpen) ||
               (!simModeOpen && activeView === item.id);
             return (
-              <button
+              <motion.button
                 key={item.id}
+                whileHover={{ y: -5, scale: 1.08 }}
+                whileTap={{ scale: 0.92 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 22 }}
                 onClick={() => handleDockClick(item.id)}
                 className="flex flex-col items-center gap-0.5 group cursor-pointer"
               >
                 <div
                   className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center border-2 transition shadow ${
                     active
-                      ? 'bg-[#1a4d4c] text-[#f4e4bc] border-[#c4933b] scale-110'
+                      ? 'bg-[#1a4d4c] text-[#f4e4bc] border-[#c4933b] scale-110 shadow-[0_0_16px_rgba(196,147,59,0.55)]'
                       : 'bg-[#f1ede2] text-[#24303c] border-[#cfc4ab] group-hover:border-[#1a4d4c]'
                   }`}
                 >
@@ -1696,7 +1699,7 @@ export default function TuLuyenPage() {
                 >
                   {item.label}
                 </span>
-              </button>
+              </motion.button>
             );
           })}
           </div>
