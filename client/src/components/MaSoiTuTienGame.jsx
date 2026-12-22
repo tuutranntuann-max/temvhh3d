@@ -160,10 +160,31 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
   const [nightBitePreview, setNightBitePreview] = useState(null);
   const [winnerInfo, setWinnerInfo] = useState(null);
   const [itemUsed, setItemUsed] = useState({});
+  const [lockedNightAction, setLockedNightAction] = useState(null);
+  const [lockedVoteTarget, setLockedVoteTarget] = useState(null);
 
   const linhThach = user?.items?.linhThach || 0;
   const me = players.find((p) => p.isMe);
   const logEndRef = useRef(null);
+
+  const stopSpeech = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+  };
+
+  const toggleVoiceNarrator = () => {
+    setVoiceNarrator((prev) => {
+      const next = !prev;
+      if (!next) stopSpeech();
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (phase === 'lobby') stopSpeech();
+    return () => stopSpeech();
+  }, [phase]);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -174,6 +195,44 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
     const t = setInterval(() => setTimer((prev) => (prev <= 1 ? 0 : prev - 1)), 1000);
     return () => clearInterval(t);
   }, [phase, timer]);
+
+  // AUTO-ADVANCE PHASES WHEN TIMER HITS 0 (No manual "Next" click required!)
+  useEffect(() => {
+    if (phase === 'lobby' || phase === 'ended' || timer > 0) return;
+    if (phase === 'night') {
+      const fallbackAction = lockedNightAction || {
+        seerId: me?.role === 'seer' ? selectedTarget : null,
+        wolfSeerId: me?.role === 'wolf_seer' ? selectedTarget : null,
+        guardId: me?.role === 'guard' && selectedTarget !== lastGuardedId ? selectedTarget : null,
+        wolfTargetId: ROLES[me?.role]?.team === 'wolf' ? selectedTarget : null,
+        skTargetId: me?.role === 'serial_killer' ? selectedTarget : null,
+        loverA: selectedTarget,
+        loverB: secondTarget
+      };
+      resolveNight(fallbackAction);
+    } else if (phase === 'day_discuss') {
+      setLockedVoteTarget(null);
+      setPhase('day_vote');
+      setTimer(speedMode === 'blitz' ? 12 : 18);
+      narrate(`Hết thời gian thảo luận! Bước vào Phán Quyết Ngày ${dayNum} — Chọn mục tiêu và bấm Xác Nhận!`);
+    } else if (phase === 'day_vote') {
+      handleVote(lockedVoteTarget || selectedTarget || 'skip');
+    } else if (phase === 'hunter_revenge') {
+      const aliveTargets = players.filter((p) => p.alive && !p.isMe);
+      const targetId = selectedTarget || aliveTargets[Math.floor(Math.random() * aliveTargets.length)]?.id;
+      if (targetId) {
+        triggerTileVfx(targetId, 'lightning');
+        const np = players.map((p) => (p.id === targetId ? { ...p, alive: false } : p));
+        setPlayers(np);
+        const win = checkWinCondition(np);
+        if (win) finishMatch(win, np);
+        else { setPhase('day_discuss'); setTimer(speedMode === 'blitz' ? 18 : 30); }
+      } else {
+        setPhase('day_discuss');
+        setTimer(speedMode === 'blitz' ? 18 : 30);
+      }
+    }
+  }, [timer, phase]);
 
   // Online Rooms Polling
   const fetchRooms = async () => {
@@ -371,12 +430,15 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
     const myRole = ROLES[list[0].role];
     const aliveNonWolves = list.filter((p) => ROLES[p.role].team !== 'wolf');
     setNightBitePreview(aliveNonWolves[Math.floor(Math.random() * aliveNonWolves.length)]?.id || null);
+    setLockedNightAction(null);
+    setLockedVoteTarget(null);
     setPhase('night');
-    setTimer(speedMode === 'blitz' ? 25 : 45);
+    setTimer(speedMode === 'blitz' ? 12 : 20);
     narrate(`Đêm thứ 1 buông xuống! Cả thôn hãy nhắm mắt lại. Chức vụ bí mật của bạn là ${myRole.name} (${myRole.sect}).`);
   };
 
   const resolveNight = (playerAction = {}) => {
+    const prevAliveIds = new Set(players.filter((p) => p.alive).map((p) => p.id));
     const nextPlayers = players.map((p) => ({ ...p }));
     const alive = nextPlayers.filter((p) => p.alive);
     const getById = (id) => nextPlayers.find((p) => p.id === id);
@@ -497,30 +559,50 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
 
     if (deadTonight.some((d) => d.player.role === 'wolf_cub')) setWolfCubEnraged(true);
 
+    // Resolve bot Hunter revenge BEFORE dawn announcement so every death is accurately reported!
+    const deadHunter = deadTonight.find((d) => d.player.role === 'hunter' && d.cause !== 'poison' && !villagePowersLost);
+    let myHunterRevenge = false;
+    if (deadHunter) {
+      if (deadHunter.player.isMe) {
+        myHunterRevenge = true;
+      } else {
+        const aliveNow = nextPlayers.filter((p) => p.alive);
+        const shot = aliveNow[Math.floor(Math.random() * aliveNow.length)];
+        if (shot) {
+          shot.alive = false;
+          triggerTileVfx(shot.id, 'lightning');
+          addLog(`🏹 Thợ Săn #${deadHunter.player.seat} bắn kéo theo #${shot.seat} ${shot.name}!`, 'death');
+        }
+      }
+    }
+
+    // Compare actual alive list before vs after night so report NEVER contradicts the board!
+    const actuallyDiedTonight = nextPlayers.filter((p) => prevAliveIds.has(p.id) && !p.alive);
+
     setPlayers(nextPlayers);
     setSelectedTarget(null);
     setSecondTarget(null);
+    setLockedNightAction(null);
+    setLockedVoteTarget(null);
 
-    if (deadTonight.length === 0) {
+    if (actuallyDiedTonight.length === 0) {
       narrate(`Trời đã sáng! Ngày ${dayNum} bắt đầu — Đêm qua bình yên, không ai tử vong!`);
     } else {
-      const names = deadTonight.map((d) => `#${d.player.seat} ${d.player.name}${revealOnDeath ? ` (${ROLES[d.player.role].name})` : ''}`);
-      narrate(`Trời đã sáng! Đêm qua Ma Sói đã ra tay, người ngã xuống là: ${names.join(', ')}. Hãy thảo luận tìm hung thủ!`);
+      const names = actuallyDiedTonight.map((p) => `#${p.seat} ${p.name}${revealOnDeath ? ` (${ROLES[p.role].name})` : ''}`);
+      narrate(`Trời đã sáng! Đêm qua có ${actuallyDiedTonight.length} người ngã xuống: ${names.join(', ')}. Hãy thảo luận tìm hung thủ!`);
     }
 
-    const deadHunter = deadTonight.find((d) => d.player.role === 'hunter' && d.cause !== 'poison' && !villagePowersLost);
-    if (deadHunter) {
-      if (deadHunter.player.isMe) { setPhase('hunter_revenge'); return; }
-      const aliveNow = nextPlayers.filter((p) => p.alive);
-      const shot = aliveNow[Math.floor(Math.random() * aliveNow.length)];
-      if (shot) { shot.alive = false; triggerTileVfx(shot.id, 'lightning'); addLog(`🏹 Thợ Săn #${deadHunter.player.seat} bắn kéo theo #${shot.seat} ${shot.name}!`, 'death'); }
+    if (myHunterRevenge) {
+      setPhase('hunter_revenge');
+      setTimer(15);
+      return;
     }
 
     const win = checkWinCondition(nextPlayers);
     if (win) { finishMatch(win, nextPlayers); return; }
 
     setPhase('day_discuss');
-    setTimer(speedMode === 'blitz' ? 35 : 60);
+    setTimer(speedMode === 'blitz' ? 18 : 30);
     const bots = nextPlayers.filter((p) => p.alive && !p.isMe);
     if (bots.length >= 2) {
       const b1 = bots[Math.floor(Math.random() * bots.length)];
@@ -566,10 +648,12 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
     const nd = dayNum + 1;
     setDayNum(nd);
     setSelectedTarget(null);
+    setLockedNightAction(null);
+    setLockedVoteTarget(null);
     const nonW = nextPlayers.filter((p) => p.alive && ROLES[p.role].team !== 'wolf');
     setNightBitePreview(nonW[Math.floor(Math.random() * nonW.length)]?.id || null);
     setPhase('night');
-    setTimer(speedMode === 'blitz' ? 25 : 45);
+    setTimer(speedMode === 'blitz' ? 12 : 20);
   };
 
   const sendChat = (e) => {
@@ -716,7 +800,7 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                     </button>
                   ))}
                 </div>
-                <button onClick={() => setVoiceNarrator((v) => !v)} className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                <button onClick={toggleVoiceNarrator} className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer">
                   {voiceNarrator ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
                   Giọng Dẫn Chuyện AI: {voiceNarrator ? 'BẬT' : 'TẮT'}
                 </button>
@@ -797,8 +881,8 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <button onClick={() => setVoiceNarrator((v) => !v)} className="p-1.5 rounded-lg bg-slate-800 cursor-pointer" title="Bật/Tắt Giọng Quản Trò">
-                {voiceNarrator ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+              <button onClick={toggleVoiceNarrator} className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold flex items-center gap-1 cursor-pointer" title="Bật/Tắt Giọng Quản Trò">
+                {voiceNarrator ? <><Volume2 className="w-3.5 h-3.5 text-emerald-400" /> <span>Tắt Giọng</span></> : <><VolumeX className="w-3.5 h-3.5 text-rose-400" /> <span>Bật Giọng</span></>}
               </button>
               <button onClick={() => setShowRolesModal(true)} className="p-1.5 rounded-lg bg-slate-800 cursor-pointer" title="Xem 16 Chức Vụ">
                 <BookOpen className="w-3.5 h-3.5 text-amber-300" />
@@ -974,33 +1058,46 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                   <RotateCcw className="w-3.5 h-3.5" /> Chơi Ván Mới
                 </button>
               ) : phase === 'night' ? (
-                <>
-                  {me?.alive && me.role === 'witch' && witchPotions.heal && nightBitePreview && (
-                    <button onClick={() => resolveNight({ witchHeal: true })} className="px-3.5 py-2 rounded-xl bg-emerald-600 text-xs font-bold cursor-pointer">💚 Cứu Nạn Nhân</button>
-                  )}
-                  {me?.alive && me.role === 'witch' && witchPotions.poison && selectedTarget && (
-                    <button onClick={() => resolveNight({ witchPoisonId: selectedTarget })} className="px-3.5 py-2 rounded-xl bg-purple-600 text-xs font-bold cursor-pointer">☠️ Ném Độc</button>
-                  )}
-                  {me?.alive && me.role === 'alpha_wolf' && !alphaUsed && selectedTarget && (
-                    <button onClick={() => resolveNight({ wolfTargetId: selectedTarget, alphaConvert: true })} className="px-3.5 py-2 rounded-xl bg-rose-600 text-xs font-bold cursor-pointer">👑 Hóa Sói</button>
-                  )}
-                  <button
-                    onClick={() =>
-                      resolveNight({
-                        seerId: me?.role === 'seer' ? selectedTarget : null,
-                        wolfSeerId: me?.role === 'wolf_seer' ? selectedTarget : null,
-                        guardId: me?.role === 'guard' && selectedTarget !== lastGuardedId ? selectedTarget : null,
-                        wolfTargetId: ROLES[me?.role]?.team === 'wolf' ? selectedTarget : null,
-                        skTargetId: me?.role === 'serial_killer' ? selectedTarget : null,
-                        loverA: selectedTarget,
-                        loverB: secondTarget
-                      })
-                    }
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold cursor-pointer"
-                  >
-                    🌙 Xác Nhận & Qua Đêm
-                  </button>
-                </>
+                lockedNightAction ? (
+                  <span className="px-4 py-2 rounded-xl bg-emerald-600/25 border border-emerald-400/60 text-emerald-200 text-xs font-bold">
+                    ✅ Đã xác nhận kỹ năng — Tự động sang Ban Ngày sau {timer}s
+                  </span>
+                ) : (
+                  <>
+                    {me?.alive && me.role === 'witch' && witchPotions.heal && nightBitePreview && (
+                      <button onClick={() => setLockedNightAction({ witchHeal: true })} className="px-3.5 py-2 rounded-xl bg-emerald-600 text-xs font-bold cursor-pointer">💚 Xác Nhận Cứu</button>
+                    )}
+                    {me?.alive && me.role === 'witch' && witchPotions.poison && selectedTarget && (
+                      <button onClick={() => setLockedNightAction({ witchPoisonId: selectedTarget })} className="px-3.5 py-2 rounded-xl bg-purple-600 text-xs font-bold cursor-pointer">☠️ Xác Nhận Ném Độc</button>
+                    )}
+                    {me?.alive && me.role === 'alpha_wolf' && !alphaUsed && selectedTarget && (
+                      <button onClick={() => setLockedNightAction({ wolfTargetId: selectedTarget, alphaConvert: true })} className="px-3.5 py-2 rounded-xl bg-rose-600 text-xs font-bold cursor-pointer">👑 Xác Nhận Hóa Sói</button>
+                    )}
+                    {me?.alive && ['seer', 'wolf_seer', 'guard', 'wolf', 'alpha_wolf', 'wolf_cub', 'serial_killer', 'cupid'].includes(me.role) ? (
+                      <button
+                        onClick={() =>
+                          setLockedNightAction({
+                            seerId: me?.role === 'seer' ? selectedTarget : null,
+                            wolfSeerId: me?.role === 'wolf_seer' ? selectedTarget : null,
+                            guardId: me?.role === 'guard' && selectedTarget !== lastGuardedId ? selectedTarget : null,
+                            wolfTargetId: ROLES[me?.role]?.team === 'wolf' ? selectedTarget : null,
+                            skTargetId: me?.role === 'serial_killer' ? selectedTarget : null,
+                            loverA: selectedTarget,
+                            loverB: secondTarget
+                          })
+                        }
+                        disabled={!selectedTarget}
+                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-bold cursor-pointer"
+                      >
+                        ✅ Xác Nhận Mục Tiêu ({timer}s)
+                      </button>
+                    ) : (
+                      <span className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold">
+                        🌙 Đang trong màn đêm — Tự động sang Ban Ngày sau {timer}s
+                      </span>
+                    )}
+                  </>
+                )
               ) : phase === 'hunter_revenge' ? (
                 <button
                   onClick={() => {
@@ -1010,26 +1107,31 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                     setPlayers(np);
                     const win = checkWinCondition(np);
                     if (win) finishMatch(win, np);
-                    else { setPhase('day_discuss'); setTimer(45); }
+                    else { setPhase('day_discuss'); setTimer(speedMode === 'blitz' ? 18 : 30); }
                   }}
                   disabled={!selectedTarget}
                   className="px-4 py-2 rounded-xl bg-rose-600 disabled:opacity-40 text-xs font-bold cursor-pointer"
                 >
-                  🏹 Bắn Kéo Theo
+                  🏹 Xác Nhận Bắn Kéo Theo ({timer}s)
                 </button>
               ) : phase === 'day_discuss' ? (
-                <button onClick={() => { setPhase('day_vote'); setTimer(25); }} className="px-5 py-2 rounded-xl bg-rose-600 text-xs font-bold cursor-pointer">
-                  ⚖️ Sang Biểu Quyết
-                </button>
+                <span className="px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-bold">
+                  ⏳ Đang thảo luận — Tự động sang Phán Quyết sau {timer}s
+                </span>
+              ) : lockedVoteTarget ? (
+                <span className="px-4 py-2 rounded-xl bg-emerald-600/25 border border-emerald-400/60 text-emerald-200 text-xs font-bold">
+                  ✅ Đã xác nhận phán quyết {lockedVoteTarget === 'skip' ? '(Bỏ Qua)' : `#${players.find((p) => p.id === lockedVoteTarget)?.seat}`} — Tự động kết toán sau {timer}s
+                </span>
               ) : (
-                <>
-                  <button onClick={() => handleVote(selectedTarget)} disabled={!selectedTarget || !me?.alive} className="px-4 py-2 rounded-xl bg-rose-600 disabled:opacity-40 text-xs font-bold cursor-pointer">
-                    ⚖️ Treo Cổ #{players.find((p) => p.id === selectedTarget)?.seat || '?'}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => setLockedVoteTarget(selectedTarget || 'skip')}
+                    disabled={!me?.alive}
+                    className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-xs font-bold cursor-pointer"
+                  >
+                    ✅ Xác Nhận Phán Quyết {selectedTarget ? `(#${players.find((p) => p.id === selectedTarget)?.seat})` : '(Bỏ Qua)'}
                   </button>
-                  <button onClick={() => handleVote('skip')} className="px-4 py-2 rounded-xl bg-slate-700 text-xs font-bold cursor-pointer">
-                    Bỏ Qua
-                  </button>
-                </>
+                </div>
               )}
             </div>
           </div>
