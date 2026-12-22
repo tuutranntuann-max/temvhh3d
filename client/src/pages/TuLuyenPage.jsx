@@ -341,8 +341,65 @@ export default function TuLuyenPage() {
           </div>
         )}
 
-        {/* ========== SIMULATION 3-STEP MODE OVERLAY ========== */}
-        {simModeOpen ? (
+        {/* ========== MANDATORY SECT SELECTION GATE FOR NEW PLAYERS ========== */}
+        {user && !tm.sectId ? (
+          <div className="relative flex-1 p-5 sm:p-8">
+            <img
+              src="/assets/thuymac/tong_mon_bg.jpg"
+              alt="Chọn Tông Môn"
+              className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
+            />
+            <div className="relative z-10 max-w-5xl mx-auto space-y-6">
+              <div className="text-center space-y-2 bg-[#faf7f0]/94 backdrop-blur-md border border-[#c4933b] rounded-3xl p-6 shadow-xl">
+                <span className="px-3 py-1 rounded-full bg-[#a63d2d] text-[#faf7f0] text-xs font-bold uppercase tracking-wider">
+                  Nghi Thức Nhập Môn Bắt Buộc
+                </span>
+                <h1
+                  className="text-3xl sm:text-5xl font-bold text-[#1f2e3a]"
+                  style={{ fontFamily: "'Charm', cursive" }}
+                >
+                  Chọn Tông Môn Khởi Đầu Tiên Lộ
+                </h1>
+                <p className="text-xs sm:text-sm text-[#4a637d] max-w-2xl mx-auto">
+                  Trước khi bước vào Thủy Mặc Tiên Đồ, đạo hữu hãy chọn 1 trong <strong>Lục Đại Tông Môn</strong> để lĩnh hội Tâm Pháp và bộ 4 Tuyệt Kỹ Trấn Tông riêng biệt!
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {sects.map((sect) => (
+                  <div
+                    key={sect.id}
+                    className="rounded-2xl bg-[#faf7f0]/95 backdrop-blur-md border-2 border-[#cfc4ab] hover:border-[#1a4d4c] p-5 flex flex-col justify-between shadow-lg transition"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-2xl font-bold text-[#1f2e3a]" style={{ fontFamily: "'Charm', cursive" }}>
+                          {sect.name}
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-full bg-[#e6efe9] text-[#1a4d4c] text-[10px] font-bold shrink-0">
+                          {sect.tag}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-bold text-[#a63d2d]">{sect.level}</div>
+                      <div className="p-2.5 rounded-xl bg-[#f1ede2] text-xs text-[#1a4d4c] font-semibold">
+                        Tâm Pháp: {sect.manualName}
+                      </div>
+                      <p className="text-xs text-[#5e7180]">{sect.passiveText}</p>
+                      <p className="text-[11px] italic text-[#4a637d]">&ldquo;{sect.quote}&rdquo;</p>
+                    </div>
+                    <button
+                      onClick={() => callGameApi('/api/game/thuymac/sect/join', { sectId: sect.id })}
+                      disabled={busy}
+                      className="mt-4 w-full py-2.5 rounded-xl bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] text-xs font-bold shadow cursor-pointer transition"
+                    >
+                      ✨ Bái Nhập {sect.name}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : simModeOpen ? (
           <div className="relative flex-1 p-4 sm:p-6 pb-28">
             <img
               src="/assets/thuymac/son_phong_bg.jpg"

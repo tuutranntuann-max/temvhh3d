@@ -23,8 +23,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
     time: 0
   });
 
-  const [selectedSectId, setSelectedSectId] = useState(user?.thuyMac?.sectId || 'lac_van_tong');
-  const activeSect = getSectSkillSet(selectedSectId);
+  const activeSect = getSectSkillSet(user?.thuyMac?.sectId || 'lac_van_tong');
 
   const combatPower = Math.max(140, Number(user?.combatPower) || 160);
   const canCot = user?.thuyMac?.stats?.canCot || 12;
@@ -688,19 +687,6 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={selectedSectId}
-            onChange={(e) => setSelectedSectId(e.target.value)}
-            disabled={turn !== 'player'}
-            className="px-3 py-1.5 rounded-xl bg-[#f1ede2] border border-[#cfc4ab] text-xs font-bold text-[#1f2e3a] cursor-pointer"
-            title="Chọn bộ chiêu thức Tông Môn"
-          >
-            {Object.entries(SECT_SKILL_SETS).map(([id, s]) => (
-              <option key={id} value={id}>
-                ⚔️ Phái: {s.sectName}
-              </option>
-            ))}
-          </select>
           <span className="px-3 py-1 rounded-full bg-[#1a4d4c] text-[#f4e4bc] text-xs font-bold">
             {turn === 'player' ? '⚔️ Lượt Bạn' : turn === 'boss' ? '🔥 Lượt Boss' : turn === 'victory' ? '🏆 Thắng' : turn === 'defeat' ? '💀 Bại' : '✨ Xuất Chiêu'}
           </span>
