@@ -3260,8 +3260,30 @@ function pruneOldGameRooms() {
   }
 }
 
+function ensureGameCosmetics(db) {
+  if (!db.gameCosmetics || typeof db.gameCosmetics !== 'object') {
+    db.gameCosmetics = {
+      avatarFrames: JSON.parse(JSON.stringify(GAME_AVATAR_FRAMES)),
+      tableSkins: JSON.parse(JSON.stringify(GAME_TABLE_SKINS)),
+      cardSkins: JSON.parse(JSON.stringify(GAME_CARD_SKINS))
+    };
+  }
+  const syncList = (existing, defaults) => {
+    const arr = Array.isArray(existing) ? existing : [];
+    return defaults.map((def) => {
+      const prev = arr.find((x) => x.id === def.id);
+      return prev ? { ...def, priceLinhThach: Number(prev.priceLinhThach ?? def.priceLinhThach) } : { ...def };
+    });
+  };
+  db.gameCosmetics.avatarFrames = syncList(db.gameCosmetics.avatarFrames, GAME_AVATAR_FRAMES);
+  db.gameCosmetics.tableSkins = syncList(db.gameCosmetics.tableSkins, GAME_TABLE_SKINS);
+  db.gameCosmetics.cardSkins = syncList(db.gameCosmetics.cardSkins, GAME_CARD_SKINS);
+  return db.gameCosmetics;
+}
+
 app.get('/api/game/config', (_req, res) => {
   const db = loadDb();
+  const cosmetics = ensureGameCosmetics(db);
   const leaderboard = [...db.users]
     .sort((a, b) => b.realmId - a.realmId || b.exp - a.exp)
     .slice(0, 10)
@@ -3282,14 +3304,109 @@ app.get('/api/game/config', (_req, res) => {
     bosses: db.bosses,
     quests: db.quests,
     avatarPresets: db.avatarPresets,
-    avatarFrames: GAME_AVATAR_FRAMES,
-    tableSkins: GAME_TABLE_SKINS,
-    cardSkins: GAME_CARD_SKINS,
+    avatarFrames: cosmetics.avatarFrames,
+    tableSkins: cosmetics.tableSkins,
+    cardSkins: cosmetics.cardSkins,
     techniques: THUY_MAC_TECHNIQUES,
     talents: THUY_MAC_TALENTS,
     sects: THUY_MAC_SECTS,
     gameMaintenance: getGameMaintenance(db),
     leaderboard
+  });
+});
+
+// ==================== ADMIN: GAME SHOP PRICING & GRANT ITEMS / LINH THẠCH ====================
+app.get('/api/admin/game/shop-items', requireAdmin, (_req, res) => {
+  const db = loadDb();
+  const cosmetics = ensureGameCosmetics(db);
+  res.json({
+    skins: db.skins || [],
+    avatarFrames: cosmetics.avatarFrames,
+    tableSkins: cosmetics.tableSkins,
+    cardSkins: cosmetics.cardSkins
+  });
+});
+
+app.put('/api/admin/game/shop-items/price', requireAdmin, (req, res) => {
+  const { category, itemId, priceLinhThach } = req.body || {};
+  const price = Math.max(0, Math.round(Number(priceLinhThach) || 0));
+  const db = loadDb();
+  const cosmetics = ensureGameCosmetics(db);
+  let target = null;
+  if (category === 'skin') target = (db.skins || []).find((x) => x.id === itemId);
+  else if (category === 'frame') target = cosmetics.avatarFrames.find((x) => x.id === itemId);
+  else if (category === 'table') target = cosmetics.tableSkins.find((x) => x.id === itemId);
+  else if (category === 'card') target = cosmetics.cardSkins.find((x) => x.id === itemId);
+
+  if (!target) return res.status(404).json({ error: 'Không tìm thấy vật phẩm trong Shop Game.' });
+  target.priceLinhThach = price;
+  saveDb();
+  res.json({ ok: true, item: target, message: `Đã cập nhật giá 【${target.name}】 thành ${price.toLocaleString('vi-VN')} Linh Thạch!` });
+});
+
+app.post('/api/admin/game/grant', requireAdmin, (req, res) => {
+  const {
+    userId,
+    linhThach = 0,
+    danDuoc = 0,
+    doKiepPhu = 0,
+    skinIds = [],
+    frameIds = [],
+    tableSkinIds = [],
+    cardSkinIds = [],
+    note = ''
+  } = req.body || {};
+  const db = loadDb();
+  const targetUser = (db.users || []).find((u) => u.id === userId);
+  if (!targetUser) return res.status(404).json({ error: 'Không tìm thấy tài khoản người chơi!' });
+
+  targetUser.items = targetUser.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+  const addLT = Math.round(Number(linhThach) || 0);
+  const addDan = Math.round(Number(danDuoc) || 0);
+  const addPhu = Math.round(Number(doKiepPhu) || 0);
+
+  if (addLT !== 0) targetUser.items.linhThach = Math.max(0, (targetUser.items.linhThach || 0) + addLT);
+  if (addDan !== 0) targetUser.items.danDuoc = Math.max(0, (targetUser.items.danDuoc || 0) + addDan);
+  if (addPhu !== 0) targetUser.items.doKiepPhu = Math.max(0, (targetUser.items.doKiepPhu || 0) + addPhu);
+
+  const grantedLabels = [];
+  if (addLT > 0) grantedLabels.push(`+${addLT.toLocaleString('vi-VN')} Linh Thạch`);
+  if (addDan > 0) grantedLabels.push(`+${addDan.toLocaleString('vi-VN')} Đan Dược`);
+  if (addPhu > 0) grantedLabels.push(`+${addPhu.toLocaleString('vi-VN')} Độ Kiếp Phù`);
+
+  const mergeOwned = (key, ids, labelPrefix) => {
+    if (!Array.isArray(ids) || !ids.length) return;
+    targetUser[key] = Array.isArray(targetUser[key]) ? targetUser[key] : [];
+    ids.forEach((id) => {
+      if (id && !targetUser[key].includes(id)) {
+        targetUser[key].push(id);
+        grantedLabels.push(`${labelPrefix}:${id}`);
+      }
+    });
+  };
+
+  mergeOwned('ownedSkins', skinIds, 'Skin');
+  mergeOwned('ownedFrames', frameIds, 'Khung');
+  mergeOwned('ownedTableSkins', tableSkinIds, 'Bàn');
+  mergeOwned('ownedCardSkins', cardSkinIds, 'Bài');
+
+  const summaryText = grantedLabels.length ? grantedLabels.join(', ') : 'Cập nhật kho đồ';
+  appendThuyMacLog(targetUser, 'reward', `🎁 Thiên Đạo Admin cấp phát: ${summaryText}${note ? ` (${note})` : ''}`);
+  db.notifications = Array.isArray(db.notifications) ? db.notifications : [];
+  db.notifications.unshift({
+    id: `notif_grant_${Date.now()}`,
+    userId: targetUser.id,
+    title: '🎁 Nhận Quà Cấp Phát Từ Admin!',
+    message: `Admin vừa cấp cho bạn: ${summaryText}${note ? ` • ${note}` : ''}`,
+    read: false,
+    createdAt: new Date().toISOString()
+  });
+  saveDb();
+
+  res.json({
+    ok: true,
+    user: sanitizeUser(targetUser),
+    message: `Đã cấp thành công cho ${targetUser.displayName}: ${summaryText}!`
   });
 });
 
@@ -4247,8 +4364,10 @@ app.post('/api/game/minigame/settle', requireAuth, (req, res) => {
 // ==================== GAME COSMETICS SHOP (AVATAR FRAMES / TABLE SKINS / CARD SKINS) ====================
 app.post('/api/game/cosmetics/buy', requireAuth, (req, res) => {
   const { category, itemId } = req.body || {};
+  const db = loadDb();
+  const cosmetics = ensureGameCosmetics(db);
   const catalog =
-    category === 'frame' ? GAME_AVATAR_FRAMES : category === 'table' ? GAME_TABLE_SKINS : category === 'card' ? GAME_CARD_SKINS : null;
+    category === 'frame' ? cosmetics.avatarFrames : category === 'table' ? cosmetics.tableSkins : category === 'card' ? cosmetics.cardSkins : null;
   if (!catalog) return res.status(400).json({ error: 'Danh mục vật phẩm không hợp lệ.' });
   const item = catalog.find((x) => x.id === itemId);
   if (!item) return res.status(404).json({ error: 'Không tìm thấy vật phẩm này.' });

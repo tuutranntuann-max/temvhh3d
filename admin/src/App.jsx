@@ -124,6 +124,21 @@ export default function App() {
     type: 'info'
   });
 
+  // Game Shop Pricing & Grant Items to Players
+  const [gameShopData, setGameShopData] = useState({ skins: [], avatarFrames: [], tableSkins: [], cardSkins: [] });
+  const [shopPriceDrafts, setShopPriceDrafts] = useState({});
+  const [grantForm, setGrantForm] = useState({
+    userId: '',
+    linhThach: 1000,
+    danDuoc: 0,
+    doKiepPhu: 0,
+    skinIds: [],
+    frameIds: [],
+    tableSkinIds: [],
+    cardSkinIds: [],
+    note: 'Quà thưởng từ Thiên Đạo Admin'
+  });
+
   // Skin & Boss Forms
   const [skinForm, setSkinForm] = useState({
     name: '',
@@ -208,6 +223,21 @@ export default function App() {
       }
       if (!selectedStoryId && sRes.stories?.length) setSelectedStoryId(sRes.stories[0].id);
       if (!selectedMovieId && mRes.movies?.length) setSelectedMovieId(mRes.movies[0].id);
+      try {
+        const gsRes = await adminFetch('/api/admin/game/shop-items');
+        setGameShopData({
+          skins: gsRes.skins || [],
+          avatarFrames: gsRes.avatarFrames || [],
+          tableSkins: gsRes.tableSkins || [],
+          cardSkins: gsRes.cardSkins || []
+        });
+        const drafts = {};
+        (gsRes.skins || []).forEach((x) => { drafts[`skin:${x.id}`] = Number(x.priceLinhThach ?? x.price ?? 0); });
+        (gsRes.avatarFrames || []).forEach((x) => { drafts[`frame:${x.id}`] = Number(x.priceLinhThach ?? 0); });
+        (gsRes.tableSkins || []).forEach((x) => { drafts[`table:${x.id}`] = Number(x.priceLinhThach ?? 0); });
+        (gsRes.cardSkins || []).forEach((x) => { drafts[`card:${x.id}`] = Number(x.priceLinhThach ?? 0); });
+        setShopPriceDrafts(drafts);
+      } catch {}
     } catch (err) {
       notify(err.message, true);
     }
@@ -773,6 +803,7 @@ export default function App() {
             {[
               { id: 'dashboard', label: 'Tổng Quan Hệ Thống', icon: LayoutDashboard },
               { id: 'game_maintenance', label: gameMaint.enabled ? '🔧 Bảo Trì Game (ĐANG BẬT)' : '🔧 Bảo Trì Game Tu Luyện', icon: ShieldAlert },
+              { id: 'game_shop_grant', label: '🏪 Shop Game & Cấp Vật Phẩm', icon: Sparkles },
               { id: 'api_sync', label: 'Kho API Tự Động (OTruyen/Phim)', icon: Globe },
               { id: 'ai', label: 'Kết Nối API AI', icon: Bot },
               { id: 'ai_tokens', label: 'Gói & Giá Token AI', icon: Coins },
@@ -842,6 +873,197 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* TAB RIÊNG: CHỈNH GIÁ SHOP GAME & CẤP VẬT PHẨM / LINH THẠCH CHO NGƯỜI CHƠI */}
+        {tab === 'game_shop_grant' && (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-extrabold text-white">🏪 Shop Game &amp; Cấp Vật Phẩm / Linh Thạch</h1>
+              <p className="text-xs text-slate-400">
+                Chỉnh giá bán bằng Linh Thạch cho tất cả Skin 2D, Khung Avatar, Skin Bàn Bài, Skin Bộ Bài và cấp trực tiếp Linh Thạch hoặc bất kỳ vật phẩm nào cho tài khoản người chơi.
+              </p>
+            </div>
+
+            {/* 1. CẤP VẬT PHẨM & LINH THẠCH CHO NGƯỜI CHƠI */}
+            <div className="rounded-2xl bg-[#111520] border border-amber-500/30 p-5 space-y-4">
+              <h2 className="text-lg font-extrabold text-amber-300">🎁 Cấp Linh Thạch &amp; Vật Phẩm Game Cho Tài Khoản</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Chọn Tài Khoản Nhận</label>
+                  <select
+                    value={grantForm.userId}
+                    onChange={(e) => setGrantForm((p) => ({ ...p, userId: e.target.value }))}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#0a0d14] border border-slate-700 text-sm text-white"
+                  >
+                    <option value="">-- Chọn đạo hữu trong hệ thống --</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.displayName} ({u.email || u.username}) • Hiện có: {(u.items?.linhThach || 0).toLocaleString('vi-VN')} LT
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-amber-300 mb-1">💎 Cấp Linh Thạch</label>
+                  <input
+                    type="number"
+                    value={grantForm.linhThach}
+                    onChange={(e) => setGrantForm((p) => ({ ...p, linhThach: Number(e.target.value) }))}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#0a0d14] border border-slate-700 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-emerald-300 mb-1">🧪 Cấp Đan Dược</label>
+                  <input
+                    type="number"
+                    value={grantForm.danDuoc}
+                    onChange={(e) => setGrantForm((p) => ({ ...p, danDuoc: Number(e.target.value) }))}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#0a0d14] border border-slate-700 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-sky-300 mb-1">📜 Cấp Độ Kiếp Phù</label>
+                  <input
+                    type="number"
+                    value={grantForm.doKiepPhu}
+                    onChange={(e) => setGrantForm((p) => ({ ...p, doKiepPhu: Number(e.target.value) }))}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#0a0d14] border border-slate-700 text-sm text-white"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Lời Nhắn Kèm Theo</label>
+                  <input
+                    type="text"
+                    value={grantForm.note}
+                    onChange={(e) => setGrantForm((p) => ({ ...p, note: e.target.value }))}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#0a0d14] border border-slate-700 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Multi-select checkboxes for Skins / Frames / Table Skins / Card Skins */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                {[
+                  { title: '👘 Tặng Pháp Y (Skin 2D)', key: 'skinIds', list: gameShopData.skins },
+                  { title: '🔥 Tặng Khung Avatar Đặc Biệt', key: 'frameIds', list: gameShopData.avatarFrames },
+                  { title: '🃏 Tặng Skin Bàn Bài', key: 'tableSkinIds', list: gameShopData.tableSkins },
+                  { title: '🎴 Tặng Skin Bộ Bài', key: 'cardSkinIds', list: gameShopData.cardSkins }
+                ].map((grp) => (
+                  <div key={grp.key} className="p-3 rounded-xl bg-[#0a0d14] border border-slate-800 space-y-2">
+                    <div className="text-xs font-bold text-amber-200">{grp.title}</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(grp.list || []).map((item) => {
+                        const checked = (grantForm[grp.key] || []).includes(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() =>
+                              setGrantForm((prev) => {
+                                const arr = prev[grp.key] || [];
+                                return {
+                                  ...prev,
+                                  [grp.key]: checked ? arr.filter((x) => x !== item.id) : [...arr, item.id]
+                                };
+                              })
+                            }
+                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                              checked
+                                ? 'bg-emerald-600 text-white border-emerald-400'
+                                : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                            }`}
+                          >
+                            {checked ? '✓ ' : '+ '}{item.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!grantForm.userId) return notify('Vui lòng chọn tài khoản người nhận!', true);
+                  try {
+                    const res = await adminFetch('/api/admin/game/grant', {
+                      method: 'POST',
+                      body: JSON.stringify(grantForm)
+                    });
+                    notify(res.message);
+                    setGrantForm((p) => ({ ...p, skinIds: [], frameIds: [], tableSkinIds: [], cardSkinIds: [] }));
+                    loadAllAdminData();
+                  } catch (err) {
+                    notify(err.message, true);
+                  }
+                }}
+                className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:opacity-95 text-slate-950 font-extrabold text-sm cursor-pointer shadow-lg"
+              >
+                🎁 Cấp Phát Ngay Cho Đạo Hữu
+              </button>
+            </div>
+
+            {/* 2. CHỈNH GIÁ SHOP GAME (LINH THẠCH) */}
+            <div className="space-y-4">
+              <h2 className="text-lg font-extrabold text-white">💰 Chỉnh Giá Vật Phẩm Trong Shop Game (Linh Thạch)</h2>
+              {[
+                { title: '👘 Pháp Y / Skin Nhân Vật 2D', cat: 'skin', list: gameShopData.skins },
+                { title: '🔥 Khung Avatar Đặc Biệt (Gồm Cánh Phượng Hoàng)', cat: 'frame', list: gameShopData.avatarFrames },
+                { title: '🃏 Skin Bàn Đánh Bài', cat: 'table', list: gameShopData.tableSkins },
+                { title: '🎴 Skin Lưng Bộ Bài', cat: 'card', list: gameShopData.cardSkins }
+              ].map((sec) => (
+                <div key={sec.cat} className="rounded-2xl bg-[#111520] border border-slate-800 p-4 space-y-3">
+                  <div className="font-bold text-sm text-amber-300">{sec.title}</div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {(sec.list || []).map((item) => {
+                      const dKey = `${sec.cat}:${item.id}`;
+                      return (
+                        <div key={item.id} className="p-3 rounded-xl bg-[#0a0d14] border border-slate-800 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-white truncate">{item.name}</div>
+                            <div className="text-[10px] text-slate-400">{item.rarity || 'Vật Phẩm'}</div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <input
+                              type="number"
+                              min={0}
+                              value={shopPriceDrafts[dKey] ?? Number(item.priceLinhThach ?? item.price ?? 0)}
+                              onChange={(e) => setShopPriceDrafts((p) => ({ ...p, [dKey]: Number(e.target.value) }))}
+                              className="w-24 px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-amber-300 font-bold text-right"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const res = await adminFetch('/api/admin/game/shop-items/price', {
+                                    method: 'PUT',
+                                    body: JSON.stringify({
+                                      category: sec.cat,
+                                      itemId: item.id,
+                                      priceLinhThach: shopPriceDrafts[dKey] ?? 0
+                                    })
+                                  });
+                                  notify(res.message);
+                                  loadAllAdminData();
+                                } catch (err) {
+                                  notify(err.message, true);
+                                }
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              Lưu
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* TAB RIÊNG: BẬT / TẮT BẢO TRÌ GAME TU LUYỆN + BỘ ĐẾM THỜI GIAN */}
         {tab === 'game_maintenance' && (

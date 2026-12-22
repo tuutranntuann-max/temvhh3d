@@ -329,6 +329,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
   const [playBurstId, setPlayBurstId] = useState(0);
   const [tableShake, setTableShake] = useState(false);
   const [comboSplash, setComboSplash] = useState(null); // { label, color }
+  const [shufflingStage, setShufflingStage] = useState(null); // null | 'riffle' | 'dealing'
 
   const triggerCardPlayFx = (from, comboLabel = '', heavy = false) => {
     setLastPlayFrom(from);
@@ -474,11 +475,12 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
   };
 
   const startMatch = async (selectedMode, customStake) => {
-    const useStake = customStake ?? stake;
-    if (linhThach < useStake) {
-      setStatusMsg(`Không đủ ${useStake} Linh Thạch để vào bàn! Hiện có ${linhThach} Linh Thạch.`);
+    const rawStake = Math.max(1, Math.round(Number(customStake ?? stake) || 10));
+    if (linhThach < rawStake) {
+      setStatusMsg(`Không đủ ${rawStake.toLocaleString('vi-VN')} Linh Thạch để cược! Hiện có ${linhThach.toLocaleString('vi-VN')} Linh Thạch.`);
       return;
     }
+    const useStake = rawStake;
     const m = selectedMode || mode;
     setMode(m);
     setStake(useStake);
@@ -492,6 +494,12 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     setPhomTurns(0);
     setPokerRound(1);
     setTurnSecondsLeft(TURN_SECONDS);
+
+    // Trigger Riffle Shuffle (Xỉa Bài) -> Dealing (Chia Bài) animation sequence!
+    setShufflingStage('riffle');
+    setStatusMsg('🃏 Đang xỉa bài (Riffle Shuffle) & chia bài...');
+    setTimeout(() => setShufflingStage('dealing'), 750);
+    setTimeout(() => setShufflingStage(null), 1450);
 
     const d = createDeck();
     setPot(useStake * 2);
@@ -793,9 +801,18 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
                 <select value={selectedLobbyMode} onChange={(e) => setSelectedLobbyMode(e.target.value)} className="px-3 py-2 rounded-xl bg-[#f1ede2] border border-[#cfc4ab] text-xs font-bold text-[#1f2e3a]">
                   {CARD_MODES.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
-                <select value={stake} onChange={(e) => setStake(Number(e.target.value))} className="px-3 py-2 rounded-xl bg-[#f1ede2] border border-[#cfc4ab] text-xs font-bold text-[#1f2e3a]">
-                  {STAKES.map((s) => <option key={s} value={s}>Cược {s} LT</option>)}
-                </select>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#1f2e3a]">Cược tùy thích:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={Math.max(1, linhThach)}
+                    value={stake}
+                    onChange={(e) => setStake(Math.max(1, Number(e.target.value) || 0))}
+                    className="w-28 px-3 py-2 rounded-xl bg-[#f1ede2] border border-[#cfc4ab] text-xs font-bold text-[#a63d2d]"
+                  />
+                  <span className="text-xs font-bold text-[#5e7180]">LT</span>
+                </div>
               </div>
               <div className="flex gap-2">
                 <button onClick={quickMatchOnline} className="px-4 py-2 rounded-xl bg-[#1a4d4c] text-[#f4e4bc] text-xs font-bold flex items-center gap-1 cursor-pointer">
@@ -834,21 +851,41 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
           </div>
         ) : (
           <>
-            {/* Stake Picker */}
+            {/* Custom Free-Amount Stake Input + Quick Presets */}
             <div className="bg-[#faf7f0]/95 border border-[#cfc4ab] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs font-bold text-[#1f2e3a] uppercase tracking-wider">Mức Cược Linh Thạch / Ván:</span>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-[#1f2e3a] uppercase tracking-wider">Cược Linh Thạch Tùy Thích:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={Math.max(1, linhThach)}
+                  value={stake}
+                  onChange={(e) => setStake(Math.max(1, Number(e.target.value) || 0))}
+                  placeholder="Nhập số LT..."
+                  className="w-32 px-3 py-1.5 rounded-xl bg-white border-2 border-[#c4933b] text-sm font-extrabold text-[#a63d2d] outline-none"
+                />
+                <span className="text-xs font-bold text-[#1a4d4c]">Linh Thạch</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
                 {STAKES.map((st) => (
                   <button
                     key={st}
                     onClick={() => setStake(st)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                       stake === st ? 'bg-[#a63d2d] text-[#faf7f0] border-[#a63d2d] shadow' : 'bg-[#f1ede2] text-[#1f2e3a] border-[#cfc4ab]'
                     }`}
                   >
-                    💎 {st.toLocaleString('vi-VN')} LT
+                    💎 {st.toLocaleString('vi-VN')}
                   </button>
                 ))}
+                {linhThach > 0 && (
+                  <button
+                    onClick={() => setStake(linhThach)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-[#1f2e3a] border border-amber-600 cursor-pointer"
+                  >
+                    🔥 Tất Tay ({linhThach.toLocaleString('vi-VN')})
+                  </button>
+                )}
               </div>
             </div>
 
@@ -972,16 +1009,97 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
           )}
         </div>
 
-        {/* Center Table with Golden Shockwave Ring on Card Slam */}
+        {/* RIFFLE SHUFFLE (XỈA BÀI) & DEALING (CHIA BÀI) OVERLAY */}
+        <AnimatePresence>
+          {shufflingStage && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex flex-col items-center justify-center gap-4 pointer-events-none"
+            >
+              {shufflingStage === 'riffle' ? (
+                <div className="relative w-44 h-28 flex items-center justify-center">
+                  {/* Left Deck Half Riffle */}
+                  {[0, 1, 2, 3].map((i) => (
+                    <motion.div
+                      key={`L${i}`}
+                      animate={{
+                        x: [-52, -8, -48, 0],
+                        y: [0, -10 - i * 3, 0, -i * 1.5],
+                        rotate: [-14, -4, -12, 0]
+                      }}
+                      transition={{ duration: 0.72, delay: i * 0.04, ease: 'easeInOut' }}
+                      className="absolute"
+                    >
+                      <XianxiaCard hidden small cardSkinId={activeCardSkinId} />
+                    </motion.div>
+                  ))}
+                  {/* Right Deck Half Riffle */}
+                  {[0, 1, 2, 3].map((i) => (
+                    <motion.div
+                      key={`R${i}`}
+                      animate={{
+                        x: [52, 8, 48, 0],
+                        y: [0, -10 - i * 3, 0, -i * 1.5],
+                        rotate: [14, 4, 12, 0]
+                      }}
+                      transition={{ duration: 0.72, delay: i * 0.04 + 0.02, ease: 'easeInOut' }}
+                      className="absolute"
+                    >
+                      <XianxiaCard hidden small cardSkinId={activeCardSkinId} />
+                    </motion.div>
+                  ))}
+                </div>
+              ) : (
+                <div className="relative w-44 h-36 flex items-center justify-center">
+                  <XianxiaCard hidden small cardSkinId={activeCardSkinId} />
+                  {/* Cards flying rapidly up to Opponent and down to Player! */}
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <motion.div
+                      key={`deal_${i}`}
+                      initial={{ x: 0, y: 0, scale: 0.9, opacity: 1, rotate: 0 }}
+                      animate={{
+                        x: (i % 2 === 0 ? -1 : 1) * (24 + i * 10),
+                        y: i % 2 === 0 ? 150 : -150,
+                        scale: 0.75,
+                        opacity: 0,
+                        rotate: i % 2 === 0 ? 18 : -18
+                      }}
+                      transition={{ duration: 0.42, delay: i * 0.07, ease: 'easeOut' }}
+                      className="absolute"
+                    >
+                      <XianxiaCard hidden small cardSkinId={activeCardSkinId} />
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+              <div className="px-5 py-1.5 rounded-full bg-[#1a4d4c]/95 border border-amber-300 text-amber-200 text-xs font-extrabold tracking-wide shadow-lg">
+                {shufflingStage === 'riffle' ? '🃏 Đang Xỉa Bài (Riffle Shuffle)...' : '⚡ Đang Chia Bài Cho Các Đạo Hữu...'}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Center Table with Golden Shockwave Ring + Throw Streak on Card Slam */}
         <div className="min-h-[135px] rounded-2xl bg-black/25 border border-[#c4933b]/35 p-4 flex flex-col items-center justify-center gap-2 relative overflow-hidden">
           {playBurstId > 0 && (
-            <motion.div
-              key={playBurstId}
-              initial={{ scale: 0.25, opacity: 0.9 }}
-              animate={{ scale: 2.4, opacity: 0 }}
-              transition={{ duration: 0.55, ease: 'easeOut' }}
-              className="absolute w-32 h-32 rounded-full border-4 border-amber-300/80 shadow-[0_0_25px_rgba(251,191,36,0.8)] pointer-events-none"
-            />
+            <>
+              <motion.div
+                key={`ring_${playBurstId}`}
+                initial={{ scale: 0.25, opacity: 0.95 }}
+                animate={{ scale: 2.5, opacity: 0 }}
+                transition={{ duration: 0.55, ease: 'easeOut' }}
+                className="absolute w-32 h-32 rounded-full border-4 border-amber-300/85 shadow-[0_0_25px_rgba(251,191,36,0.85)] pointer-events-none"
+              />
+              <motion.div
+                key={`streak_${playBurstId}`}
+                initial={{ y: lastPlayFrom === 'player' ? 90 : -90, opacity: 0.95, scaleY: 1.5 }}
+                animate={{ y: 0, opacity: 0, scaleY: 0.4 }}
+                transition={{ duration: 0.36, ease: 'easeOut' }}
+                className="absolute w-16 h-24 rounded-full bg-gradient-to-t from-amber-400/75 via-yellow-200/50 to-transparent blur-md pointer-events-none"
+              />
+            </>
           )}
           <div className="text-xs text-amber-200 font-semibold text-center relative z-10">{statusMsg}</div>
           {(mode === 'tlmn' || mode === 'tlmb' || mode === 'samloc') && (

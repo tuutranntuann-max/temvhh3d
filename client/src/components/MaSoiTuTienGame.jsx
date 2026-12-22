@@ -162,6 +162,9 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
   const [itemUsed, setItemUsed] = useState({});
   const [lockedNightAction, setLockedNightAction] = useState(null);
   const [lockedVoteTarget, setLockedVoteTarget] = useState(null);
+  const [spinRoles, setSpinRoles] = useState([]);
+  const [spinTargetDeg, setSpinTargetDeg] = useState(0);
+  const [spinRevealed, setSpinRevealed] = useState(false);
 
   const linhThach = user?.items?.linhThach || 0;
   const me = players.find((p) => p.isMe);
@@ -432,9 +435,29 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
     setNightBitePreview(aliveNonWolves[Math.floor(Math.random() * aliveNonWolves.length)]?.id || null);
     setLockedNightAction(null);
     setLockedVoteTarget(null);
-    setPhase('night');
-    setTimer(speedMode === 'blitz' ? 12 : 20);
-    narrate(`Đêm thứ 1 buông xuống! Cả thôn hãy nhắm mắt lại. Chức vụ bí mật của bạn là ${myRole.name} (${myRole.sect}).`);
+
+    // Launch Role Spin Wheel (Vòng Quay Phân Chức Năng) before Night 1!
+    const uniqueRoleIds = [...new Set(list.map((p) => p.role))];
+    const wheelList = uniqueRoleIds.map((rid) => ROLES[rid]).filter(Boolean);
+    const myIndex = Math.max(0, wheelList.findIndex((r) => r.id === list[0].role));
+    const sliceAngle = 360 / Math.max(1, wheelList.length);
+    // Align myIndex's slice center with top pointer (0 deg) after 5 full spins
+    const stopAngle = 360 * 5 + (360 - (myIndex * sliceAngle + sliceAngle / 2));
+
+    setSpinRoles(wheelList);
+    setSpinRevealed(false);
+    setSpinTargetDeg(stopAngle);
+    setPhase('role_spin');
+
+    setTimeout(() => {
+      setSpinRevealed(true);
+      narrate(`Vòng quay dừng lại! Chức vụ bí mật của bạn là ${myRole.name} (${myRole.sect}). Đêm thứ 1 chuẩn bị bắt đầu!`);
+    }, 3200);
+
+    setTimeout(() => {
+      setPhase('night');
+      setTimer(speedMode === 'blitz' ? 12 : 20);
+    }, 5400);
   };
 
   const resolveNight = (playerAction = {}) => {
@@ -853,6 +876,81 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                 </div>
               </div>
             </div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
+  // ==================== ROLE SPIN WHEEL SCREEN (VÒNG QUAY PHÂN CHỨC NĂNG) ====================
+  if (phase === 'role_spin') {
+    const myRoleObj = ROLES[me?.role] || ROLES.villager;
+    const count = Math.max(1, spinRoles.length);
+    const sliceDeg = 360 / count;
+    const wheelColors = ['#1e293b', '#312e81', '#7f1d1d', '#134e4a', '#581c87', '#78350f', '#0f172a', '#3f6212'];
+    const gradientStops = spinRoles
+      .map((_, i) => `${wheelColors[i % wheelColors.length]} ${(i * 100) / count}% ${((i + 1) * 100) / count}%`)
+      .join(', ');
+
+    return (
+      <div className="rounded-3xl bg-gradient-to-b from-[#0f172a] via-[#1c192b] to-[#0b0e17] border-2 border-amber-500/60 p-6 sm:p-8 text-white shadow-2xl flex flex-col items-center justify-center min-h-[540px] space-y-6 relative overflow-hidden">
+        <div className="text-center space-y-1">
+          <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold uppercase tracking-widest">
+            Thiên Mệnh An Bài
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-amber-200" style={{ fontFamily: "'Charm', cursive" }}>
+            🎡 Vòng Quay Phân Chức Năng Ma Sói
+          </h2>
+          <p className="text-xs text-slate-300">Vòng quay dừng ở biểu tượng nào, bạn sẽ hóa thân thành chức vụ đó!</p>
+        </div>
+
+        <div className="relative flex items-center justify-center">
+          {/* Top Golden Pointer Arrow */}
+          <div className="absolute -top-4 left-1/2 -translate-x-1/2 z-30 w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[24px] border-t-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.95)]" />
+
+          {/* Rotating Wheel */}
+          <motion.div
+            initial={{ rotate: 0 }}
+            animate={{ rotate: spinTargetDeg }}
+            transition={{ duration: 3.15, ease: [0.12, 0.85, 0.2, 1] }}
+            className="relative w-72 h-72 sm:w-80 sm:h-80 rounded-full border-4 border-amber-400 shadow-[0_0_50px_rgba(245,158,11,0.45)] overflow-hidden"
+            style={{ background: `conic-gradient(${gradientStops})` }}
+          >
+            {spinRoles.map((r, idx) => {
+              const angle = idx * sliceDeg + sliceDeg / 2;
+              return (
+                <div
+                  key={r.id}
+                  className="absolute inset-0 flex justify-center pt-3 pointer-events-none"
+                  style={{ transform: `rotate(${angle}deg)` }}
+                >
+                  <div className="flex flex-col items-center">
+                    <img src={r.icon} alt={r.name} className="w-10 h-10 sm:w-11 sm:h-11 object-contain drop-shadow" />
+                    <span className="text-[9px] font-bold text-amber-100 drop-shadow mt-0.5 max-w-[64px] truncate">{r.name}</span>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-[#1a1d27] border-4 border-amber-400 flex items-center justify-center text-xl shadow-inner">
+              🐺
+            </div>
+          </motion.div>
+        </div>
+
+        <AnimatePresence>
+          {spinRevealed && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.75, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              className="max-w-md w-full rounded-2xl bg-gradient-to-r from-amber-500/20 via-indigo-900/70 to-amber-500/20 border-2 border-amber-400 p-4 flex items-center gap-4 shadow-xl"
+            >
+              <img src={myRoleObj.icon} alt={myRoleObj.name} className="w-16 h-16 object-contain drop-shadow-lg shrink-0" />
+              <div>
+                <div className="text-[11px] uppercase font-bold text-amber-300">Chức Vụ Của Bạn</div>
+                <div className="text-xl font-extrabold text-white">{myRoleObj.name} ({myRoleObj.sect})</div>
+                <div className="text-xs text-slate-200 mt-0.5">{myRoleObj.desc}</div>
+              </div>
+            </motion.div>
           )}
         </AnimatePresence>
       </div>
