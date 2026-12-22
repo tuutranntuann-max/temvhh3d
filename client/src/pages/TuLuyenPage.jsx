@@ -709,7 +709,7 @@ export default function TuLuyenPage() {
 
                 {/* Filter Tabs */}
                 <div className="flex flex-wrap gap-2">
-                  {['all', 'Kiếm Tông', 'Đan Tông', 'Ma Tông', 'Tiên Cung', 'Chính Đạo'].map((tag) => (
+                  {['all', 'Kiếm Tông', 'Đan Tông', 'Ma Tông', 'Tiên Cung', 'Chính Đạo', 'Băng Tông'].map((tag) => (
                     <button
                       key={tag}
                       onClick={() => setSectFilter(tag)}
