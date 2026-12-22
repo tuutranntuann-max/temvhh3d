@@ -42,6 +42,8 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   const [playerAnim, setPlayerAnim] = useState('idle');
   const [bossAnim, setBossAnim] = useState('idle');
   const [screenShake, setScreenShake] = useState(false);
+  const [ultimateBanner, setUltimateBanner] = useState(null); // { name, sect, color }
+  const [impactFlash, setImpactFlash] = useState(false);
   const [floatingTag, setFloatingTag] = useState(null);
   const bossTurnCountRef = useRef(0);
   const victoryTriggeredRef = useRef(false);
@@ -282,7 +284,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
           ctx.restore();
         }
 
-        // 7. HIGH-DETAIL TRUE-ALPHA PAINTED VFX SPRITES (ZERO BLACK BOX!)
+        // 7. HIGH-DETAIL TRUE-ALPHA PAINTED VFX SPRITES (MODERN GAME ADDITIVE GLOW!)
         for (let i = vfx.sprites.length - 1; i >= 0; i--) {
           const sp = vfx.sprites[i];
           sp.life -= dt;
@@ -290,16 +292,21 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
           const im = vfxImgsRef.current[sp.key];
           if (!im || !im.complete || !im.naturalWidth) continue;
           const prog = 1 - sp.life / sp.maxLife;
-          const alpha = prog < 0.18 ? prog / 0.18 : prog > 0.75 ? (1 - prog) / 0.25 : 1;
-          const scale = (sp.startScale || 0.45) + ((sp.endScale || 1.25) - (sp.startScale || 0.45)) * Math.min(1, prog * 1.45);
-          const yOff = sp.drop ? -140 * (1 - Math.min(1, prog * 2.2)) : 0;
+          const alpha = prog < 0.16 ? prog / 0.16 : prog > 0.72 ? (1 - prog) / 0.28 : 1;
+          const scale = (sp.startScale || 0.45) + ((sp.endScale || 1.32) - (sp.startScale || 0.45)) * Math.min(1, prog * 1.5);
+          const yOff = sp.drop ? -160 * (1 - Math.min(1, prog * 2.3)) : 0;
           const rot = (sp.rotSpeed || 0) * prog;
           ctx.save();
           ctx.translate(sp.x, sp.y + yOff);
           ctx.rotate(rot);
           ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-          const sz = (sp.size || 300) * scale;
+          const sz = (sp.size || 320) * scale;
+          // Base crisp painted layer
           ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz);
+          // Additive luminous game-engine glow pass
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = Math.max(0, Math.min(0.65, alpha * 0.65));
+          ctx.drawImage(im, -sz * 0.54, -sz * 0.54, sz * 1.08, sz * 1.08);
           ctx.restore();
         }
 
@@ -591,8 +598,18 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
     const bossStunned = Boolean(move.stunChance && Math.random() < move.stunChance);
     setBattleText(`✨ 【${activeSect.sectName}】 tung chiêu 【${move.name}】!`);
 
+    // Cinematic Ultimate Cut-In Banner for Tuyệt Kỹ Trấn Tông!
+    if (move.mpCost >= 38) {
+      setUltimateBanner({ name: move.name, sect: activeSect.sectName, color: move.color });
+      setTimeout(() => setUltimateBanner(null), 950);
+    }
+
     // Dispatch exact bespoke 60FPS VFX for this move!
     const triggerImpact = () => {
+      if (move.mpCost >= 25) {
+        setImpactFlash(true);
+        setTimeout(() => setImpactFlash(false), 180);
+      }
       if (move.vfx === 'cloud_slash') {
         vfx.slashes.push({ kind: 'sword', x: BOSS_POS.x, y: BOSS_POS.y, angle: -0.35, radius: 110, color: '#38bdf8', glow: '#e0f2fe', life: 0.55, maxLife: 0.55 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#e0f2fe', '#38bdf8'], 30);
@@ -732,10 +749,43 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
 
       {/* ==================== POKÉMON BATTLE STAGE ==================== */}
       <motion.div
-        animate={screenShake ? { x: [0, -10, 10, -7, 7, 0], y: [0, 5, -5, 3, -3, 0] } : { x: 0, y: 0 }}
+        animate={
+          screenShake
+            ? { x: [0, -10, 10, -7, 7, 0], y: [0, 5, -5, 3, -3, 0], scale: [1, 1.035, 1] }
+            : ultimateBanner
+            ? { scale: 1.04 }
+            : { x: 0, y: 0, scale: 1 }
+        }
         transition={{ duration: 0.34 }}
         className="relative w-full aspect-[16/9] min-h-[340px] rounded-2xl overflow-hidden border-2 border-[#3b2e24] shadow-2xl bg-[#eae6da] select-none"
       >
+        {/* White Impact Hit-Flash */}
+        {impactFlash && (
+          <div className="absolute inset-0 z-40 bg-white/55 pointer-events-none" />
+        )}
+
+        {/* Cinematic Ultimate Cut-In Calligraphy Banner */}
+        <AnimatePresence>
+          {ultimateBanner && (
+            <motion.div
+              initial={{ opacity: 0, x: -120 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 120 }}
+              transition={{ duration: 0.25 }}
+              className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-40 py-3 px-6 bg-gradient-to-r from-black/85 via-black/75 to-transparent border-y-2 border-amber-300/80 pointer-events-none"
+            >
+              <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-300">
+                ⚡ Tuyệt Kỹ Trấn Tông • {ultimateBanner.sect}
+              </div>
+              <div
+                className="text-3xl sm:text-4xl font-bold text-white drop-shadow-[0_2px_10px_rgba(250,204,21,0.85)]"
+                style={{ fontFamily: "'Charm', cursive" }}
+              >
+                {ultimateBanner.name}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <img src="/assets/thuymac/boss_arena_bg.jpg" alt="Đấu Trường" className="absolute inset-0 w-full h-full object-cover opacity-90" />
 
         {/* TOP-LEFT BOSS HP CARD */}
