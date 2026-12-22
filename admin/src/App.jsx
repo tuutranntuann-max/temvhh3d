@@ -41,7 +41,12 @@ export default function App() {
   const [toast, setToast] = useState(null);
 
   const [stats, setStats] = useState(null);
-  const [gameMaint, setGameMaint] = useState({ enabled: false, message: 'Hệ thống Tu Luyện đang bảo trì nâng cấp đại cảnh giới, vui lòng quay lại sau!' });
+  const [gameMaint, setGameMaint] = useState({
+    enabled: false,
+    message: 'Server game Tu Luyện đang bảo trì nâng cấp đại cảnh giới, vui lòng quay lại sau!',
+    durationMinutes: 30,
+    endAt: null
+  });
   const [savingMaint, setSavingMaint] = useState(false);
   const [stories, setStories] = useState([]);
   const [movies, setMovies] = useState([]);
@@ -767,6 +772,7 @@ export default function App() {
           <nav className="space-y-1.5">
             {[
               { id: 'dashboard', label: 'Tổng Quan Hệ Thống', icon: LayoutDashboard },
+              { id: 'game_maintenance', label: gameMaint.enabled ? '🔧 Bảo Trì Game (ĐANG BẬT)' : '🔧 Bảo Trì Game Tu Luyện', icon: ShieldAlert },
               { id: 'api_sync', label: 'Kho API Tự Động (OTruyen/Phim)', icon: Globe },
               { id: 'ai', label: 'Kết Nối API AI', icon: Bot },
               { id: 'ai_tokens', label: 'Gói & Giá Token AI', icon: Coins },
@@ -836,6 +842,152 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* TAB RIÊNG: BẬT / TẮT BẢO TRÌ GAME TU LUYỆN + BỘ ĐẾM THỜI GIAN */}
+        {tab === 'game_maintenance' && (
+          <div className="space-y-6 max-w-3xl">
+            <div>
+              <h1 className="text-2xl font-extrabold text-white">🔧 Bảo Trì Game Tu Luyện</h1>
+              <p className="text-xs text-slate-400">
+                Bật chế độ bảo trì để khóa cổng Game Tu Luyện đối với khách &amp; hiện đồng hồ đếm ngược thời gian bảo trì (riêng Admin vẫn vào kiểm thử bình thường).
+              </p>
+            </div>
+
+            <div
+              className={`p-6 rounded-2xl border space-y-5 ${
+                gameMaint.enabled
+                  ? 'bg-rose-950/35 border-rose-500/60'
+                  : 'bg-emerald-950/30 border-emerald-500/50'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs uppercase font-bold text-slate-400">Trạng thái hiện tại</div>
+                  <div className="text-xl font-black text-white mt-0.5">
+                    {gameMaint.enabled ? '🔴 SERVER GAME ĐANG BẢO TRÌ' : '🟢 GAME ĐANG MỞ CHO MỌI NGƯỜI'}
+                  </div>
+                  {gameMaint.enabled && gameMaint.endAt && (
+                    <div className="text-xs text-amber-300 font-bold mt-1">
+                      ⏳ Dự kiến mở lại lúc: {new Date(gameMaint.endAt).toLocaleString('vi-VN')}
+                    </div>
+                  )}
+                </div>
+                <button
+                  disabled={savingMaint}
+                  onClick={async () => {
+                    setSavingMaint(true);
+                    try {
+                      const nextEnabled = !gameMaint.enabled;
+                      const res = await adminFetch('/api/admin/game/maintenance', {
+                        method: 'PUT',
+                        body: JSON.stringify({
+                          enabled: nextEnabled,
+                          message: gameMaint.message,
+                          durationMinutes: Number(gameMaint.durationMinutes) || 0
+                        })
+                      });
+                      setGameMaint(res.gameMaintenance);
+                      notify(res.message);
+                    } catch (err) {
+                      notify(err.message, true);
+                    } finally {
+                      setSavingMaint(false);
+                    }
+                  }}
+                  className={`px-5 py-3 rounded-xl text-sm font-extrabold shadow-lg transition cursor-pointer disabled:opacity-50 ${
+                    gameMaint.enabled
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      : 'bg-rose-600 hover:bg-rose-500 text-white'
+                  }`}
+                >
+                  {gameMaint.enabled ? '🟢 Tắt Bảo Trì & Mở Lại Game' : '🔧 Bật Bảo Trì Game Ngay'}
+                </button>
+              </div>
+
+              {/* Chọn Thời Gian Đếm Ngược Bảo Trì */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-300 block">
+                  ⏱️ Thời gian đếm ngược bảo trì (phút — đặt 0 nếu không hẹn giờ mở tự động):
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { label: '15 phút', mins: 15 },
+                    { label: '30 phút', mins: 30 },
+                    { label: '1 giờ', mins: 60 },
+                    { label: '2 giờ', mins: 120 },
+                    { label: '6 giờ', mins: 360 },
+                    { label: 'Không giới hạn', mins: 0 }
+                  ].map((opt) => (
+                    <button
+                      key={opt.mins}
+                      type="button"
+                      onClick={() => setGameMaint((prev) => ({ ...prev, durationMinutes: opt.mins }))}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        Number(gameMaint.durationMinutes) === opt.mins
+                          ? 'bg-amber-500 text-slate-950 border-amber-300'
+                          : 'bg-slate-900/80 text-slate-300 border-slate-700 hover:border-amber-400'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min="0"
+                    max="10080"
+                    value={gameMaint.durationMinutes ?? 30}
+                    onChange={(e) => setGameMaint((prev) => ({ ...prev, durationMinutes: Math.max(0, Number(e.target.value) || 0) }))}
+                    className="w-24 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-amber-300"
+                    placeholder="Phút"
+                  />
+                </div>
+              </div>
+
+              {/* Nội dung thông báo */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-300 block">
+                  📢 Nội dung thông báo hiển thị cho khách:
+                </label>
+                <textarea
+                  rows={3}
+                  value={gameMaint.message || ''}
+                  onChange={(e) => setGameMaint((prev) => ({ ...prev, message: e.target.value }))}
+                  placeholder="Server game đang bảo trì nâng cấp, vui lòng quay lại sau!"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              {gameMaint.enabled && (
+                <button
+                  type="button"
+                  disabled={savingMaint}
+                  onClick={async () => {
+                    setSavingMaint(true);
+                    try {
+                      const res = await adminFetch('/api/admin/game/maintenance', {
+                        method: 'PUT',
+                        body: JSON.stringify({
+                          enabled: true,
+                          message: gameMaint.message,
+                          durationMinutes: Number(gameMaint.durationMinutes) || 0
+                        })
+                      });
+                      setGameMaint(res.gameMaintenance);
+                      notify('Đã cập nhật lại thời gian & thông báo bảo trì!');
+                    } catch (err) {
+                      notify(err.message, true);
+                    } finally {
+                      setSavingMaint(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer"
+                >
+                  💾 Cập Nhật Lại Thời Gian &amp; Thông Báo
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* TAB: KHO API TỰ ĐỘNG (OTRUYEN & KKPHIM/OPHIM) */}
         {tab === 'api_sync' && (

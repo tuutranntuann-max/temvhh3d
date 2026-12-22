@@ -3201,8 +3201,20 @@ function getGameMaintenance(db) {
   if (!db.gameMaintenance || typeof db.gameMaintenance !== 'object') {
     db.gameMaintenance = {
       enabled: false,
-      message: 'Hệ thống Tu Luyện đang bảo trì nâng cấp đại cảnh giới, vui lòng quay lại sau!'
+      message: 'Server game Tu Luyện đang bảo trì nâng cấp đại cảnh giới, vui lòng quay lại sau!',
+      durationMinutes: 30,
+      startedAt: null,
+      endAt: null
     };
+  }
+  // Auto-open game when countdown timer finishes
+  if (db.gameMaintenance.enabled && db.gameMaintenance.endAt) {
+    const endMs = new Date(db.gameMaintenance.endAt).getTime();
+    if (Number.isFinite(endMs) && Date.now() >= endMs) {
+      db.gameMaintenance.enabled = false;
+      db.gameMaintenance.endAt = null;
+      saveDb();
+    }
   }
   return db.gameMaintenance;
 }
@@ -3273,13 +3285,25 @@ app.put('/api/admin/game/maintenance', requireAdmin, (req, res) => {
   if (typeof req.body?.message === 'string' && req.body.message.trim()) {
     maint.message = req.body.message.trim().slice(0, 300);
   }
+  if (req.body?.durationMinutes !== undefined) {
+    const mins = Math.max(0, Math.min(10080, Math.floor(Number(req.body.durationMinutes) || 0)));
+    maint.durationMinutes = mins;
+  }
+  if (maint.enabled) {
+    maint.startedAt = new Date().toISOString();
+    maint.endAt = maint.durationMinutes > 0
+      ? new Date(Date.now() + maint.durationMinutes * 60 * 1000).toISOString()
+      : null;
+  } else {
+    maint.endAt = null;
+  }
   maint.updatedAt = new Date().toISOString();
   saveDb();
   res.json({
     gameMaintenance: maint,
     message: maint.enabled
-      ? 'Đã BẬT chế độ bảo trì Game Tu Luyện (chỉ Admin mới vào được)!'
-      : 'Đã MỞ LẠI Game Tu Luyện cho toàn bộ đạo hữu!'
+      ? `🔧 Đã BẬT bảo trì Game Tu Luyện${maint.durationMinutes > 0 ? ` (${maint.durationMinutes} phút)` : ' (không giới hạn thời gian)'}!`
+      : '🟢 Đã TẮT bảo trì & MỞ LẠI Game Tu Luyện cho toàn bộ người chơi!'
   });
 });
 

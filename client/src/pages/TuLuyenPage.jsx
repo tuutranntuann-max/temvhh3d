@@ -65,6 +65,26 @@ export default function TuLuyenPage() {
   const { user, setUser, gameConfig, showToast, setAuthModalOpen, refreshContent } = useApp();
   const [busy, setBusy] = useState(false);
   const [tribulationFx, setTribulationFx] = useState(false);
+  const [maintSecondsLeft, setMaintSecondsLeft] = useState(null);
+
+  // Live 1-second countdown timer for Game Maintenance Mode
+  useEffect(() => {
+    const endAt = gameConfig?.gameMaintenance?.endAt;
+    if (!gameConfig?.gameMaintenance?.enabled || !endAt) {
+      setMaintSecondsLeft(null);
+      return;
+    }
+    const updateTick = () => {
+      const diffSec = Math.max(0, Math.floor((new Date(endAt).getTime() - Date.now()) / 1000));
+      setMaintSecondsLeft(diffSec);
+      if (diffSec === 0) {
+        refreshContent?.();
+      }
+    };
+    updateTick();
+    const timer = setInterval(updateTick, 1000);
+    return () => clearInterval(timer);
+  }, [gameConfig?.gameMaintenance?.enabled, gameConfig?.gameMaintenance?.endAt]);
 
   // Boss Battle State
   const [activeBoss, setActiveBoss] = useState(null);
@@ -333,7 +353,7 @@ export default function TuLuyenPage() {
           </div>
         )}
 
-        {/* Maintenance Lock Screen for Regular Players */}
+        {/* Maintenance Lock Screen for Regular Players with Live Countdown Timer */}
         {gameConfig?.gameMaintenance?.enabled && user?.role !== 'admin' ? (
           <div className="relative flex-1 flex items-center justify-center p-6 sm:p-12">
             <img
@@ -341,7 +361,7 @@ export default function TuLuyenPage() {
               alt="Bảo trì"
               className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
             />
-            <div className="relative z-10 max-w-lg w-full rounded-3xl bg-[#faf7f0]/95 backdrop-blur-md border-2 border-[#a63d2d] p-8 text-center shadow-2xl space-y-4">
+            <div className="relative z-10 max-w-lg w-full rounded-3xl bg-[#faf7f0]/95 backdrop-blur-md border-2 border-[#a63d2d] p-8 text-center shadow-2xl space-y-5">
               <div className="w-16 h-16 mx-auto rounded-2xl bg-[#a63d2d] text-[#faf7f0] flex items-center justify-center text-3xl shadow-lg">
                 🔧
               </div>
@@ -349,12 +369,41 @@ export default function TuLuyenPage() {
                 className="text-3xl sm:text-4xl font-bold text-[#1f2e3a]"
                 style={{ fontFamily: "'Charm', cursive" }}
               >
-                Tu Luyện Đang Bảo Trì
+                Server Game Đang Bảo Trì
               </h2>
               <p className="text-sm text-[#4a637d] leading-relaxed">
-                {gameConfig.gameMaintenance.message || 'Hệ thống Tu Luyện đang bảo trì nâng cấp đại cảnh giới, vui lòng quay lại sau!'}
+                {gameConfig.gameMaintenance.message || 'Server game Tu Luyện đang bảo trì nâng cấp đại cảnh giới, vui lòng quay lại sau!'}
               </p>
-              <div className="pt-2 flex flex-wrap justify-center gap-3">
+
+              {/* Live Maintenance Countdown Clock */}
+              {maintSecondsLeft !== null && (
+                <div className="rounded-2xl bg-[#f1ede2] border border-[#d4c8ae] p-4 space-y-2">
+                  <div className="text-[11px] font-bold uppercase tracking-widest text-[#a63d2d]">
+                    ⏳ Thời Gian Bảo Trì Còn Lại
+                  </div>
+                  <div className="flex items-center justify-center gap-3">
+                    {[
+                      { label: 'GIỜ', val: Math.floor(maintSecondsLeft / 3600) },
+                      { label: 'PHÚT', val: Math.floor((maintSecondsLeft % 3600) / 60) },
+                      { label: 'GIÂY', val: maintSecondsLeft % 60 }
+                    ].map((unit) => (
+                      <div
+                        key={unit.label}
+                        className="w-20 py-2.5 rounded-xl bg-[#1a4d4c] text-[#faf7f0] shadow-inner border border-[#c4933b]/70"
+                      >
+                        <div className="text-2xl font-black tabular-nums leading-none">
+                          {String(unit.val).padStart(2, '0')}
+                        </div>
+                        <div className="text-[9px] font-bold tracking-wider text-[#f4d792] mt-1">
+                          {unit.label}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-1 flex flex-wrap justify-center gap-3">
                 <Link
                   to="/stories"
                   className="px-5 py-2.5 rounded-xl bg-[#1a4d4c] hover:bg-[#133b3a] text-[#faf7f0] text-xs font-bold shadow"
