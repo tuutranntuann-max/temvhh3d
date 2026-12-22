@@ -6189,6 +6189,33 @@ app.get('/api/admin/giftcodes', requireAdmin, (_req, res) => {
   res.json({ giftCodes: db.giftCodes });
 });
 
+app.post('/api/admin/giftcodes/restore', requireAdmin, (req, res) => {
+  const db = loadDb();
+  ensureGiftCodes(db);
+  const incoming = Array.isArray(req.body?.giftCodes) ? req.body.giftCodes : [];
+  let added = 0;
+  for (const item of incoming) {
+    const cleanCode = String(item?.code || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (cleanCode.length < 3) continue;
+    if (db.giftCodes.some((g) => g.code === cleanCode)) continue;
+    db.giftCodes.push({
+      id: item.id || `gc_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      code: cleanCode,
+      title: String(item.title || `Quà Tặng ${cleanCode}`).trim(),
+      tokens: Math.max(0, Math.floor(Number(item.tokens) || 0)),
+      linhThach: Math.max(0, Math.floor(Number(item.linhThach) || 0)),
+      maxUses: Math.max(1, Math.floor(Number(item.maxUses) || 100)),
+      usedBy: Array.isArray(item.usedBy) ? item.usedBy : [],
+      active: item.active !== false,
+      expiresAt: item.expiresAt || null,
+      createdAt: item.createdAt || new Date().toISOString()
+    });
+    added++;
+  }
+  if (added > 0) saveDb();
+  res.json({ giftCodes: db.giftCodes, restored: added });
+});
+
 app.post('/api/admin/giftcodes', requireAdmin, (req, res) => {
   const db = loadDb();
   ensureGiftCodes(db);

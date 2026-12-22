@@ -1147,7 +1147,23 @@ export function AdminSupportPanel({ notify }) {
 
 // ==================== 5. TAB RIÊNG: TÀI KHOẢN ĐANG HOẠT ĐỘNG (ONLINE) & GIFTCODE (TOKEN + LINH THẠCH) ====================
 export function GiftCodeAndOnlinePanel({ users = [], onReloadAll, notify }) {
-  const [giftCodes, setGiftCodes] = useState([]);
+  const GC_STORAGE_KEY = 'temv_admin_giftcodes_v1';
+  const readCachedGiftCodes = () => {
+    try {
+      const raw = localStorage.getItem(GC_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+  const writeCachedGiftCodes = (list) => {
+    try {
+      localStorage.setItem(GC_STORAGE_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+    } catch {}
+  };
+
+  const [giftCodes, setGiftCodes] = useState(() => readCachedGiftCodes());
   const [form, setForm] = useState({
     code: '',
     title: '',
@@ -1163,8 +1179,28 @@ export function GiftCodeAndOnlinePanel({ users = [], onReloadAll, notify }) {
   const loadGiftCodes = async () => {
     try {
       const res = await adminFetch('/api/admin/giftcodes');
-      setGiftCodes(res?.giftCodes || []);
-    } catch {}
+      const serverList = Array.isArray(res?.giftCodes) ? res.giftCodes : [];
+      const cached = readCachedGiftCodes();
+      // Auto-restore missing GiftCodes to server if Render restarted/redeployed!
+      const missingOnServer = cached.filter((c) => c?.code && !serverList.some((s) => s.code === c.code));
+      if (missingOnServer.length > 0) {
+        try {
+          const restored = await adminFetch('/api/admin/giftcodes/restore', {
+            method: 'POST',
+            body: JSON.stringify({ giftCodes: missingOnServer })
+          });
+          const merged = Array.isArray(restored?.giftCodes) ? restored.giftCodes : [...serverList, ...missingOnServer];
+          setGiftCodes(merged);
+          writeCachedGiftCodes(merged);
+          return;
+        } catch {}
+      }
+      setGiftCodes(serverList);
+      writeCachedGiftCodes(serverList);
+    } catch {
+      const cached = readCachedGiftCodes();
+      if (cached.length > 0) setGiftCodes(cached);
+    }
   };
 
   useEffect(() => {
@@ -1198,6 +1234,13 @@ export function GiftCodeAndOnlinePanel({ users = [], onReloadAll, notify }) {
       });
       notify?.(res.message || 'Đã tạo mã quà tặng!');
       setForm({ code: '', title: '', tokens: 100, linhThach: 200, maxUses: 50, expiresAt: '' });
+      if (res?.giftCode) {
+        setGiftCodes((prev) => {
+          const next = [res.giftCode, ...prev.filter((x) => x.code !== res.giftCode.code)];
+          writeCachedGiftCodes(next);
+          return next;
+        });
+      }
       loadGiftCodes();
     } catch (err) {
       notify?.(err.message, true);
@@ -1214,6 +1257,13 @@ export function GiftCodeAndOnlinePanel({ users = [], onReloadAll, notify }) {
       });
       notify?.(res.message || 'Đã cập nhật mã quà tặng!');
       setEditingId('');
+      if (res?.giftCode) {
+        setGiftCodes((prev) => {
+          const next = prev.map((x) => (x.id === gc.id ? res.giftCode : x));
+          writeCachedGiftCodes(next);
+          return next;
+        });
+      }
       loadGiftCodes();
     } catch (err) {
       notify?.(err.message, true);
@@ -1222,11 +1272,18 @@ export function GiftCodeAndOnlinePanel({ users = [], onReloadAll, notify }) {
 
   const handleToggleGiftActive = async (gc) => {
     try {
-      await adminFetch(`/api/admin/giftcodes/${gc.id}`, {
+      const res = await adminFetch(`/api/admin/giftcodes/${gc.id}`, {
         method: 'PUT',
         body: JSON.stringify({ active: !gc.active })
       });
       notify?.(gc.active ? `Đã tạm khóa mã ${gc.code}` : `Đã mở lại mã ${gc.code}`);
+      if (res?.giftCode) {
+        setGiftCodes((prev) => {
+          const next = prev.map((x) => (x.id === gc.id ? res.giftCode : x));
+          writeCachedGiftCodes(next);
+          return next;
+        });
+      }
       loadGiftCodes();
     } catch (err) {
       notify?.(err.message, true);
@@ -1237,6 +1294,11 @@ export function GiftCodeAndOnlinePanel({ users = [], onReloadAll, notify }) {
     try {
       await adminFetch(`/api/admin/giftcodes/${gc.id}`, { method: 'DELETE' });
       notify?.(`Đã xóa mã ${gc.code}`);
+      setGiftCodes((prev) => {
+        const next = prev.filter((x) => x.id !== gc.id && x.code !== gc.code);
+        writeCachedGiftCodes(next);
+        return next;
+      });
       loadGiftCodes();
     } catch (err) {
       notify?.(err.message, true);
