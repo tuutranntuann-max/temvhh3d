@@ -707,17 +707,25 @@ function sanitizeUser(user) {
   const normalizedAvatar = normalizePublicUrl(user.avatar) || '/assets/skins/standing_default.jpg';
   const lastSeenMs = userLastActiveMap.get(user.id) || (user.lastActiveAt ? new Date(user.lastActiveAt).getTime() : 0);
   const isOnline = Boolean(lastSeenMs && Date.now() - lastSeenMs < 5 * 60 * 1000);
+  const isAdmin = user.role === 'admin';
+  const allSkinIds = (db.skins || []).map((s) => s.id);
+  const allFrameIds = GAME_AVATAR_FRAMES.map((f) => f.id);
+  const allTableIds = GAME_TABLE_SKINS.map((t) => t.id);
+  const allCardIds = GAME_CARD_SKINS.map((c) => c.id);
+
   return {
     ...rest,
     thuyMac,
     avatar: normalizedAvatar,
-    ownedFrames: Array.isArray(user.ownedFrames) ? user.ownedFrames : [],
+    followers: isAdmin ? Math.max(1000000, Number(user.followers) || 0) : Number(user.followers) || 0,
+    ownedSkins: isAdmin ? allSkinIds : Array.isArray(user.ownedSkins) ? user.ownedSkins : ['skin_default'],
+    ownedFrames: isAdmin ? allFrameIds : Array.isArray(user.ownedFrames) ? user.ownedFrames : [],
     equippedFrame: user.equippedFrame || null,
-    ownedTableSkins: Array.isArray(user.ownedTableSkins) ? user.ownedTableSkins : ['table_jade'],
+    ownedTableSkins: isAdmin ? allTableIds : Array.isArray(user.ownedTableSkins) ? user.ownedTableSkins : ['table_jade'],
     equippedTableSkin: user.equippedTableSkin || 'table_jade',
-    ownedCardSkins: Array.isArray(user.ownedCardSkins) ? user.ownedCardSkins : ['card_seal'],
+    ownedCardSkins: isAdmin ? allCardIds : Array.isArray(user.ownedCardSkins) ? user.ownedCardSkins : ['card_seal'],
     equippedCardSkin: user.equippedCardSkin || 'card_seal',
-    verified: Boolean(user.verified || user.role === 'admin'),
+    verified: Boolean(user.verified || isAdmin),
     isOnline,
     lastActiveAt: lastSeenMs ? new Date(lastSeenMs).toISOString() : user.createdAt || null,
     isVip: isUserVipActive(user),
@@ -4407,8 +4415,8 @@ app.post('/api/game/cosmetics/equip', requireAuth, (req, res) => {
 
   const defaults = category === 'table' ? ['table_jade'] : category === 'card' ? ['card_seal'] : [];
   const owned = [...new Set([...defaults, ...(Array.isArray(req.user[ownedKey]) ? req.user[ownedKey] : [])])];
-  if (!owned.includes(itemId)) {
-    return res.status(400).json({ error: 'Bạn chưa sở hữu vật phẩm này!' });
+  if (req.user.role !== 'admin' && !owned.includes(itemId)) {
+    return res.status(400).json({ error: 'Bạn cần mua bằng Linh Thạch hoặc nhận từ Sự Kiện mới có thể trang bị!' });
   }
   req.user[equipKey] = itemId;
   saveDb();

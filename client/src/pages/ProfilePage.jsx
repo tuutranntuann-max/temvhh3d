@@ -619,25 +619,44 @@ export default function ProfilePage() {
                   </label>
                 </div>
                 <div className="grid grid-cols-6 gap-2">
-                  {(gameConfig.avatarPresets || []).map((av, idx) => (
-                    <button
-                      type="button"
-                      key={idx}
-                      onClick={() => setAvatar(av)}
-                      className={`p-0.5 rounded-xl border-2 transition cursor-pointer ${
-                        avatar === av ? 'border-amber-400 scale-105' : 'border-transparent opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <img src={av} alt="preset" className="w-12 h-12 rounded-lg object-cover" />
-                    </button>
-                  ))}
+                  {(gameConfig.avatarPresets || []).map((av, idx) => {
+                    const matchedSkin = (gameConfig.skins || []).find((s) => s.standingImage === av || s.image === av);
+                    const isStarter = idx === 0 || !matchedSkin || matchedSkin.id === 'skin_default';
+                    const unlocked = user.role === 'admin' || isStarter || (user.ownedSkins || []).includes(matchedSkin?.id);
+                    return (
+                      <button
+                        type="button"
+                        key={idx}
+                        onClick={() => {
+                          if (!unlocked) {
+                            showToast(`Cần mua Pháp Y 【${matchedSkin?.name || 'Skin'}】 trong Shop Game hoặc nhận từ Sự Kiện để dùng Avatar này!`, 'error');
+                            return;
+                          }
+                          setAvatar(av);
+                        }}
+                        className={`relative p-0.5 rounded-xl border-2 transition cursor-pointer ${
+                          avatar === av
+                            ? 'border-amber-400 scale-105'
+                            : unlocked
+                            ? 'border-transparent opacity-80 hover:opacity-100'
+                            : 'border-transparent opacity-45 grayscale'
+                        }`}
+                        title={unlocked ? (matchedSkin?.name || 'Avatar') : `Khóa — Cần mua ${matchedSkin?.name || 'Skin'} ở Shop hoặc nhận từ Sự Kiện`}
+                      >
+                        <img src={av} alt="preset" className="w-12 h-12 rounded-lg object-cover" />
+                        {!unlocked && (
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/45 rounded-lg text-xs">🔒</span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* CHỌN KHUNG AVATAR ĐẶC BIỆT */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-amber-300">🔥 Chọn Khung Avatar Đặc Biệt</label>
+                  <label className="text-xs font-bold text-amber-300">🔥 Chọn Khung Avatar Đặc Biệt (Mua Shop / Sự Kiện)</label>
                   <span className="text-[11px] text-gray-400">
                     💎 {(user?.items?.linhThach || 0).toLocaleString('vi-VN')} Linh Thạch
                   </span>
@@ -668,7 +687,7 @@ export default function ProfilePage() {
                   </button>
 
                   {(gameConfig.avatarFrames || []).map((fr) => {
-                    const owned = (user.ownedFrames || []).includes(fr.id);
+                    const owned = user.role === 'admin' || (user.ownedFrames || []).includes(fr.id);
                     const equipped = user.equippedFrame === fr.id;
                     return (
                       <button
@@ -700,7 +719,7 @@ export default function ProfilePage() {
                         </div>
                         <span className="text-[10px] font-bold truncate w-full text-center">{fr.name}</span>
                         <span className={`text-[9px] font-bold ${equipped ? 'text-amber-300' : owned ? 'text-emerald-400' : 'text-rose-300'}`}>
-                          {equipped ? '✓ Đang Dùng' : owned ? 'Trang Bị' : `Mua ${fr.priceLinhThach} LT`}
+                          {equipped ? '✓ Đang Dùng' : owned ? 'Trang Bị' : `🔒 Mua ${fr.priceLinhThach} LT`}
                         </span>
                       </button>
                     );

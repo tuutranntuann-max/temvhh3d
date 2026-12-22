@@ -62,7 +62,7 @@ function ensureRealAccountsOnly(targetDb) {
       bgmName: 'Tiên Nghịch Cổ Cầm Khúc',
       sectName: 'Thiên Đạo Các',
       titleBanner: 'Chưởng Quản Vạn Giới',
-      followers: 0,
+      followers: 1000000,
       following: 0,
       balance: 9999999,
       vipTier: 'dai_thien_ton',
@@ -85,10 +85,16 @@ function ensureRealAccountsOnly(targetDb) {
     targetDb.users.unshift(realAdmin);
     changed = true;
   } else {
-    if (realAdmin.role !== 'admin' || realAdmin.phone !== REAL_ADMIN_PHONE || realAdmin.email !== REAL_ADMIN_EMAIL) {
+    if (
+      realAdmin.role !== 'admin' ||
+      realAdmin.phone !== REAL_ADMIN_PHONE ||
+      realAdmin.email !== REAL_ADMIN_EMAIL ||
+      (Number(realAdmin.followers) || 0) < 1000000
+    ) {
       realAdmin.role = 'admin';
       realAdmin.email = REAL_ADMIN_EMAIL;
       realAdmin.phone = REAL_ADMIN_PHONE;
+      realAdmin.followers = Math.max(1000000, Number(realAdmin.followers) || 0);
       changed = true;
     }
   }
