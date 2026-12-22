@@ -165,6 +165,23 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
   const [spinRoles, setSpinRoles] = useState([]);
   const [spinTargetDeg, setSpinTargetDeg] = useState(0);
   const [spinRevealed, setSpinRevealed] = useState(false);
+  const [skyTransition, setSkyTransition] = useState(null); // { kind: 'night' | 'day', dayNum, id }
+
+  // Trigger dramatic sweeping Moon (Night) or Sun (Day) sky animation on phase change
+  useEffect(() => {
+    if (phase === 'night') {
+      const id = Date.now();
+      setSkyTransition({ kind: 'night', dayNum, id });
+      const t = setTimeout(() => setSkyTransition((prev) => (prev?.id === id ? null : prev)), 2100);
+      return () => clearTimeout(t);
+    }
+    if (phase === 'day_discuss') {
+      const id = Date.now();
+      setSkyTransition({ kind: 'day', dayNum, id });
+      const t = setTimeout(() => setSkyTransition((prev) => (prev?.id === id ? null : prev)), 2100);
+      return () => clearTimeout(t);
+    }
+  }, [phase, dayNum]);
 
   const linhThach = user?.items?.linhThach || 0;
   const me = players.find((p) => p.isMe);
@@ -963,33 +980,119 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
   const activeRoleIdsInMatch = [...new Set(players.map((p) => p.role))];
 
   return (
-    <div className="rounded-3xl overflow-hidden bg-[#1e2128] border-2 border-slate-700 shadow-2xl text-white">
+    <div
+      className={`relative rounded-3xl overflow-hidden border-2 shadow-2xl transition-colors duration-700 ${
+        isNight
+          ? 'bg-[#07090f] border-slate-800 text-white'
+          : 'bg-[#f8f4e8] border-[#d6c8a8] text-[#1e293b]'
+      }`}
+    >
+      {/* ==================== SWEEPING MOON (NIGHT) / SUN (DAY) CINEMATIC OVERLAY ==================== */}
+      <AnimatePresence>
+        {skyTransition && (
+          <motion.div
+            key={skyTransition.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 0.96, 0.92, 0] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 2.05, times: [0, 0.18, 0.78, 1] }}
+            className="absolute inset-0 z-50 pointer-events-none flex flex-col items-center justify-center overflow-hidden"
+            style={{
+              background:
+                skyTransition.kind === 'night'
+                  ? 'radial-gradient(circle at 50% 40%, rgba(30,41,59,0.88) 0%, rgba(4,6,14,0.96) 75%)'
+                  : 'radial-gradient(circle at 50% 40%, rgba(254,240,138,0.9) 0%, rgba(251,191,36,0.55) 45%, rgba(224,242,254,0.92) 85%)'
+            }}
+          >
+            {/* Sweeping Celestial Body (Moon or Sun) gliding across the entire screen! */}
+            <motion.div
+              initial={{ x: '-55vw', y: 70, scale: 0.72, rotate: -25 }}
+              animate={{ x: ['-48vw', '0vw', '48vw'], y: [65, -35, 65], scale: [0.78, 1.32, 0.85], rotate: [-15, 0, 18] }}
+              transition={{ duration: 1.95, ease: 'easeInOut' }}
+              className="relative flex items-center justify-center"
+            >
+              {skyTransition.kind === 'night' ? (
+                <div className="relative w-32 h-32 rounded-full bg-gradient-to-br from-[#fef9c3] via-[#fde68a] to-[#cbd5e1] shadow-[0_0_80px_24px_rgba(253,230,138,0.55)] flex items-center justify-center">
+                  <div className="absolute -right-3 -top-2 w-24 h-24 rounded-full bg-[#090d18]" />
+                  <span className="relative z-10 text-5xl drop-shadow">🌙</span>
+                </div>
+              ) : (
+                <motion.div
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
+                  className="relative w-32 h-32 rounded-full bg-gradient-to-br from-[#fef08a] via-[#facc15] to-[#f97316] shadow-[0_0_95px_32px_rgba(251,191,36,0.85)] flex items-center justify-center"
+                >
+                  <span className="text-6xl drop-shadow">☀️</span>
+                </motion.div>
+              )}
+            </motion.div>
+
+            {/* Phase Banner Title */}
+            <motion.div
+              initial={{ opacity: 0, y: 18, scale: 0.9 }}
+              animate={{ opacity: [0, 1, 1, 0], y: [18, 0, 0, -12], scale: [0.9, 1.04, 1, 0.96] }}
+              transition={{ duration: 1.95, times: [0, 0.22, 0.78, 1] }}
+              className={`mt-5 px-8 py-2.5 rounded-full border-2 shadow-2xl text-2xl sm:text-3xl font-extrabold tracking-wide ${
+                skyTransition.kind === 'night'
+                  ? 'bg-black/75 border-indigo-400/70 text-amber-200'
+                  : 'bg-white/85 border-amber-500 text-[#7c2d12]'
+              }`}
+              style={{ fontFamily: "'Charm', cursive" }}
+            >
+              {skyTransition.kind === 'night'
+                ? `🌙 Đêm Thứ ${skyTransition.dayNum} Buông Xuống...`
+                : `☀️ Bình Minh Ngày ${skyTransition.dayNum} Đã Tới!`}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
-        {/* ==================== LEFT SIDEBAR (WOLVESVILLE STYLE: TIMER + ROLE ICONS + NARRATOR + CHAT) ==================== */}
-        <div className="lg:col-span-4 bg-[#252830] border-r border-slate-700 flex flex-col">
+        {/* ==================== LEFT SIDEBAR (DAY = BRIGHT LIGHT • NIGHT = DEEP BLACK) ==================== */}
+        <div
+          className={`lg:col-span-4 border-r flex flex-col transition-colors duration-700 ${
+            isNight ? 'bg-[#0c0f17] border-slate-800' : 'bg-[#fbf8f0] border-[#d8ccb2]'
+          }`}
+        >
           {/* Top Timer Header */}
-          <div className="px-3.5 py-2.5 bg-[#1b1e24] border-b border-slate-700 flex items-center justify-between gap-2">
-            <button onClick={() => setPhase('lobby')} className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 cursor-pointer" title="Rời trận">
+          <div
+            className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 transition-colors duration-700 ${
+              isNight ? 'bg-[#06080d] border-slate-800' : 'bg-[#f1e9d6] border-[#d8ccb2]'
+            }`}
+          >
+            <button
+              onClick={() => setPhase('lobby')}
+              className={`p-1.5 rounded-lg cursor-pointer ${isNight ? 'bg-slate-800 hover:bg-slate-700 text-white' : 'bg-white hover:bg-amber-50 text-slate-700 border border-[#d8ccb2]'}`}
+              title="Rời trận"
+            >
               <X className="w-4 h-4" />
             </button>
-            <div className="text-xs font-extrabold flex items-center gap-1.5 text-amber-300">
-              {isNight ? <Moon className="w-4 h-4 text-indigo-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
+            <div className={`text-xs font-extrabold flex items-center gap-1.5 ${isNight ? 'text-amber-300' : 'text-[#9a3412]'}`}>
+              {isNight ? <Moon className="w-4 h-4 text-indigo-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
               <span>
                 {phase === 'night' ? `Ban Đêm ${dayNum}` : phase === 'day_discuss' ? `Thảo Luận ${dayNum}` : phase === 'day_vote' ? `Biểu Quyết ${dayNum}` : phase === 'hunter_revenge' ? 'Thợ Săn Bắn' : 'Kết Thúc'} • {timer}s
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <button onClick={toggleVoiceNarrator} className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold flex items-center gap-1 cursor-pointer" title="Bật/Tắt Giọng Quản Trò">
-                {voiceNarrator ? <><Volume2 className="w-3.5 h-3.5 text-emerald-400" /> <span>Tắt Giọng</span></> : <><VolumeX className="w-3.5 h-3.5 text-rose-400" /> <span>Bật Giọng</span></>}
+              <button
+                onClick={toggleVoiceNarrator}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer ${isNight ? 'bg-slate-800 hover:bg-slate-700 text-white' : 'bg-white hover:bg-amber-50 text-slate-800 border border-[#d8ccb2]'}`}
+                title="Bật/Tắt Giọng Quản Trò"
+              >
+                {voiceNarrator ? <><Volume2 className="w-3.5 h-3.5 text-emerald-500" /> <span>Tắt Giọng</span></> : <><VolumeX className="w-3.5 h-3.5 text-rose-500" /> <span>Bật Giọng</span></>}
               </button>
-              <button onClick={() => setShowRolesModal(true)} className="p-1.5 rounded-lg bg-slate-800 cursor-pointer" title="Xem 16 Chức Vụ">
-                <BookOpen className="w-3.5 h-3.5 text-amber-300" />
+              <button
+                onClick={() => setShowRolesModal(true)}
+                className={`p-1.5 rounded-lg cursor-pointer ${isNight ? 'bg-slate-800 text-amber-300' : 'bg-white text-amber-700 border border-[#d8ccb2]'}`}
+                title="Xem 16 Chức Vụ"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
           {/* Active Roles Icon Bar (Click any role to inspect!) */}
-          <div className="p-2.5 bg-[#1f2229] border-b border-slate-700">
+          <div className={`p-2.5 border-b transition-colors duration-700 ${isNight ? 'bg-[#090c13] border-slate-800' : 'bg-[#f4efe1] border-[#d8ccb2]'}`}>
             <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-4 gap-1.5">
               {activeRoleIdsInMatch.map((rid) => {
                 const r = ROLES[rid];
@@ -998,40 +1101,46 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                   <button
                     key={rid}
                     onClick={() => setInspectRole(r)}
-                    className={`p-1 rounded-xl border flex flex-col items-center cursor-pointer transition ${me?.role === rid ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-800/70 border-slate-700 hover:border-slate-500'}`}
+                    className={`p-1 rounded-xl border flex flex-col items-center cursor-pointer transition ${
+                      me?.role === rid
+                        ? 'bg-amber-500/20 border-amber-500'
+                        : isNight
+                        ? 'bg-slate-900/90 border-slate-800 hover:border-slate-600'
+                        : 'bg-white/90 border-[#d8ccb2] hover:border-amber-500'
+                    }`}
                     title={r.desc}
                   >
                     <img src={r.icon} alt={r.name} className="w-9 h-9 object-contain" />
-                    <span className="text-[9px] text-slate-200 truncate w-full text-center font-semibold">{r.name}</span>
+                    <span className={`text-[9px] truncate w-full text-center font-semibold ${isNight ? 'text-slate-200' : 'text-slate-700'}`}>{r.name}</span>
                   </button>
                 );
               })}
             </div>
             {inspectRole && (
-              <div className="mt-2 p-2 rounded-xl bg-slate-900/90 border border-amber-400/50 text-[11px] flex items-start justify-between gap-2">
+              <div className={`mt-2 p-2 rounded-xl border text-[11px] flex items-start justify-between gap-2 ${isNight ? 'bg-slate-900/95 border-amber-400/50 text-slate-200' : 'bg-white border-amber-400 text-slate-800'}`}>
                 <div>
-                  <strong className="text-amber-300">{inspectRole.name} ({inspectRole.sect}):</strong> {inspectRole.desc}
+                  <strong className={isNight ? 'text-amber-300' : 'text-amber-700'}>{inspectRole.name} ({inspectRole.sect}):</strong> {inspectRole.desc}
                 </div>
-                <button onClick={() => setInspectRole(null)} className="text-slate-400 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+                <button onClick={() => setInspectRole(null)} className="opacity-70 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
               </div>
             )}
           </div>
 
           {/* AI Narrator Box (Trợ Lý Dẫn Chuyện) */}
-          <div className="px-3 py-2 bg-gradient-to-r from-indigo-950/90 to-slate-900 border-b border-indigo-500/40 flex items-start gap-2">
+          <div className={`px-3 py-2 border-b flex items-start gap-2 transition-colors duration-700 ${isNight ? 'bg-gradient-to-r from-indigo-950/90 to-black border-indigo-500/35 text-indigo-100' : 'bg-gradient-to-r from-amber-100 via-yellow-50 to-sky-50 border-amber-300 text-slate-800'}`}>
             <span className="text-lg shrink-0">🎙️</span>
-            <div className="text-[11px] text-indigo-100 leading-snug">
-              <strong className="text-amber-300">Trợ Lý Dẫn Chuyện:</strong> {narratorText}
+            <div className="text-[11px] leading-snug">
+              <strong className={isNight ? 'text-amber-300' : 'text-amber-800'}>Trợ Lý Dẫn Chuyện:</strong> {narratorText}
             </div>
           </div>
 
           {/* Day Chat / Wolf Chat Tabs */}
-          <div className="flex border-b border-slate-700 text-xs font-bold">
-            <button onClick={() => setChatTab('day')} className={`flex-1 py-2 cursor-pointer ${chatTab === 'day' ? 'bg-[#2e323c] text-white border-b-2 border-amber-400' : 'text-slate-400'}`}>
+          <div className={`flex border-b text-xs font-bold ${isNight ? 'border-slate-800' : 'border-[#d8ccb2]'}`}>
+            <button onClick={() => setChatTab('day')} className={`flex-1 py-2 cursor-pointer ${chatTab === 'day' ? (isNight ? 'bg-[#141824] text-white border-b-2 border-amber-400' : 'bg-white text-slate-900 border-b-2 border-amber-500') : 'opacity-60'}`}>
               💬 Chat Ban Ngày
             </button>
             {ROLES[me?.role]?.team === 'wolf' && (
-              <button onClick={() => setChatTab('wolf')} className={`flex-1 py-2 cursor-pointer ${chatTab === 'wolf' ? 'bg-rose-950/60 text-rose-200 border-b-2 border-rose-500' : 'text-slate-400'}`}>
+              <button onClick={() => setChatTab('wolf')} className={`flex-1 py-2 cursor-pointer ${chatTab === 'wolf' ? 'bg-rose-950/80 text-rose-200 border-b-2 border-rose-500' : 'opacity-60'}`}>
                 🐺 Chat Ma Sói
               </button>
             )}
@@ -1046,14 +1155,14 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                   key={l.id}
                   className={`px-2.5 py-1.5 rounded-lg leading-snug ${
                     l.kind === 'death'
-                      ? 'bg-rose-600/25 text-rose-200 font-semibold'
+                      ? isNight ? 'bg-rose-600/25 text-rose-200 font-semibold' : 'bg-rose-100 text-rose-800 border border-rose-200 font-semibold'
                       : l.kind === 'role'
-                      ? 'bg-amber-500/20 text-amber-200 font-semibold'
+                      ? isNight ? 'bg-amber-500/20 text-amber-200 font-semibold' : 'bg-amber-100 text-amber-900 border border-amber-300 font-semibold'
                       : l.kind === 'narrator'
-                      ? 'bg-indigo-600/20 text-indigo-200 italic'
+                      ? isNight ? 'bg-indigo-600/20 text-indigo-200 italic' : 'bg-sky-100/80 text-sky-900 italic'
                       : l.kind === 'me_chat'
-                      ? 'bg-emerald-600/25 text-emerald-100'
-                      : 'bg-slate-800/70 text-slate-200'
+                      ? isNight ? 'bg-emerald-600/25 text-emerald-100' : 'bg-emerald-100 text-emerald-900'
+                      : isNight ? 'bg-slate-900/90 text-slate-200' : 'bg-white text-slate-800 border border-[#e6dcc6]'
                   }`}
                 >
                   {l.text}
@@ -1063,22 +1172,28 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
           </div>
 
           {/* Chat Input */}
-          <form onSubmit={sendChat} className="p-2.5 bg-[#1b1e24] border-t border-slate-700 flex gap-1.5">
+          <form onSubmit={sendChat} className={`p-2.5 border-t flex gap-1.5 ${isNight ? 'bg-[#06080d] border-slate-800' : 'bg-[#f1e9d6] border-[#d8ccb2]'}`}>
             <input
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               disabled={(isNight && chatTab !== 'wolf') || !me?.alive || phase === 'ended'}
               placeholder={isNight && chatTab !== 'wolf' ? 'Ban đêm khóa chat làng...' : 'Nhập tin nhắn thảo luận...'}
-              className="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs outline-none disabled:opacity-45"
+              className={`flex-1 px-3 py-2 rounded-xl border text-xs outline-none disabled:opacity-45 ${isNight ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-[#d8ccb2] text-slate-900'}`}
             />
-            <button type="submit" disabled={(isNight && chatTab !== 'wolf') || !me?.alive} className="px-3 py-2 rounded-xl bg-indigo-600 disabled:opacity-40 cursor-pointer">
+            <button type="submit" disabled={(isNight && chatTab !== 'wolf') || !me?.alive} className="px-3 py-2 rounded-xl bg-indigo-600 text-white disabled:opacity-40 cursor-pointer">
               <Send className="w-3.5 h-3.5" />
             </button>
           </form>
         </div>
 
-        {/* ==================== RIGHT PANEL (4x4 PLAYER GRID WITH LIVE TU LUYEN SKINS + VFX) ==================== */}
-        <div className="lg:col-span-8 p-3.5 flex flex-col justify-between bg-[#181b21]">
+        {/* ==================== RIGHT PANEL (DAY = BRIGHT SKY • NIGHT = DEEP BLACK) ==================== */}
+        <div
+          className={`lg:col-span-8 p-3.5 flex flex-col justify-between transition-colors duration-700 ${
+            isNight
+              ? 'bg-gradient-to-b from-[#070a12] via-[#0b101c] to-[#05070d]'
+              : 'bg-gradient-to-b from-[#dbeafe] via-[#eef6ff] to-[#f8f4e8]'
+          }`}
+        >
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
             {players.map((p) => {
               const r = ROLES[p.role] || ROLES.villager;
@@ -1102,18 +1217,20 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                       ? 'opacity-45 grayscale border-rose-900/60 bg-slate-900'
                       : isSelected
                       ? 'border-amber-400 ring-2 ring-amber-400/70 scale-[1.02]'
-                      : 'border-slate-700 hover:border-sky-400'
+                      : isNight
+                      ? 'border-slate-800 hover:border-indigo-400'
+                      : 'border-sky-300/80 hover:border-amber-500 shadow-sm'
                   }`}
                   style={{
                     background: isNight
-                      ? 'linear-gradient(180deg, #1e293b 0%, #0f172a 65%, #090d16 100%)'
-                      : 'linear-gradient(180deg, #6994ab 0%, #7da4b8 55%, #374151 100%)'
+                      ? 'linear-gradient(180deg, #111827 0%, #090d16 65%, #04060b 100%)'
+                      : 'linear-gradient(180deg, #bae6fd 0%, #e0f2fe 58%, #fef3c7 100%)'
                   }}
                 >
                   {/* Top Seat + Name Bar */}
-                  <div className="w-full px-2 py-1 bg-black/45 text-[11px] font-bold text-white truncate flex items-center justify-between">
+                  <div className={`w-full px-2 py-1 text-[11px] font-bold truncate flex items-center justify-between ${isNight ? 'bg-black/60 text-white' : 'bg-[#1e3a5f]/85 text-white'}`}>
                     <span className="truncate">{p.seat} {p.name}</span>
-                    {p.isMe && <span className="px-1 rounded bg-emerald-600 text-[9px]">BẠN</span>}
+                    {p.isMe && <span className="px-1 rounded bg-emerald-500 text-white text-[9px]">BẠN</span>}
                   </div>
 
                   {/* Equipped Tu Luyen Skin Character standing in the tile! */}
@@ -1121,7 +1238,7 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                     <img
                       src={getSkinAsset(p.skinId || 'skin_default', 'stand', '/assets/thuymac/cultivator_stand.png')}
                       alt={p.name}
-                      className="h-24 sm:h-28 w-auto object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
+                      className="h-24 sm:h-28 w-auto object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]"
                     />
                   </div>
 
@@ -1141,12 +1258,12 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
           </div>
 
           {/* Bottom Action Bar */}
-          <div className="mt-3 pt-3 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <div className={`mt-3 pt-3 border-t flex flex-wrap items-center justify-between gap-2 ${isNight ? 'border-slate-800' : 'border-[#d8ccb2]'}`}>
             <div className="flex items-center gap-2">
               <img src={myRoleObj.icon} alt={myRoleObj.name} className="w-10 h-10 object-contain" />
               <div className="text-xs">
-                <div className="font-bold text-amber-300">{myRoleObj.name} ({myRoleObj.sect})</div>
-                <div className="text-[10px] text-slate-300">{me?.alive ? 'Chọn 1 ô nhân vật phía trên để dùng kỹ năng / bỏ phiếu' : 'Bạn đã tử trận — đang theo dõi'}</div>
+                <div className={`font-bold ${isNight ? 'text-amber-300' : 'text-[#9a3412]'}`}>{myRoleObj.name} ({myRoleObj.sect})</div>
+                <div className={`text-[10px] ${isNight ? 'text-slate-300' : 'text-slate-600'}`}>{me?.alive ? 'Chọn 1 ô nhân vật phía trên để dùng kỹ năng / phán quyết' : 'Bạn đã tử trận — đang theo dõi'}</div>
               </div>
             </div>
 
