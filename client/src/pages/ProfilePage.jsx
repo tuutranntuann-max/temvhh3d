@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../api';
+import AvatarWithFrame from '../components/AvatarWithFrame';
 
 const COVER_PRESETS = [
   { name: 'Sơn Phong Thủy Mặc', url: '/assets/thuymac/son_phong_bg.jpg' },
@@ -247,11 +248,11 @@ export default function ProfilePage() {
 
         <div className="px-6 sm:px-8 pb-6 -mt-14 relative z-10 flex flex-col sm:flex-row items-center sm:items-end gap-5">
           <div className="relative">
-            <img
+            <AvatarWithFrame
               src={user.avatar || '/assets/skins/standing_default.jpg'}
               alt={user.displayName}
-              onError={(e) => { e.currentTarget.src = '/assets/skins/standing_default.jpg'; }}
-              className="w-28 h-28 sm:w-32 sm:h-32 rounded-full object-cover bg-[#0f6b58] ring-4 ring-[#16171d] shadow-2xl"
+              frameId={user.equippedFrame}
+              size={124}
             />
             {user.verified && (
               <span
@@ -600,7 +601,7 @@ export default function ProfilePage() {
       {/* ==================== EDIT PROFILE & AVATAR MODAL ==================== */}
       {editModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#181920] border border-[#2d303c] rounded-2xl p-6 space-y-4">
+          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-[#181920] border border-[#2d303c] rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#262832]">
               <h3 className="text-base font-bold text-white">Chỉnh Sửa Trang Cá Nhân & Avatar</h3>
               <button onClick={() => setEditModal(false)} className="text-gray-400 hover:text-white cursor-pointer">
@@ -630,6 +631,80 @@ export default function ProfilePage() {
                       <img src={av} alt="preset" className="w-12 h-12 rounded-lg object-cover" />
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* CHỌN KHUNG AVATAR ĐẶC BIỆT */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-bold text-amber-300">🔥 Chọn Khung Avatar Đặc Biệt</label>
+                  <span className="text-[11px] text-gray-400">
+                    💎 {(user?.items?.linhThach || 0).toLocaleString('vi-VN')} Linh Thạch
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await apiFetch('/api/game/cosmetics/equip', {
+                          method: 'POST',
+                          body: JSON.stringify({ category: 'frame', itemId: null })
+                        });
+                        if (res.user) setUser(res.user);
+                        showToast('Đã tháo khung Avatar.');
+                      } catch (err) {
+                        showToast(err.message, 'error');
+                      }
+                    }}
+                    className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 cursor-pointer transition ${
+                      !user.equippedFrame
+                        ? 'bg-amber-500/15 border-amber-400 text-amber-200'
+                        : 'bg-[#111216] border-[#2b2e3a] text-gray-400 hover:border-gray-500'
+                    }`}
+                  >
+                    <AvatarWithFrame src={avatar || user.avatar} alt="Không khung" frameId={null} size={46} />
+                    <span className="text-[10px] font-bold">Không Khung</span>
+                  </button>
+
+                  {(gameConfig.avatarFrames || []).map((fr) => {
+                    const owned = (user.ownedFrames || []).includes(fr.id);
+                    const equipped = user.equippedFrame === fr.id;
+                    return (
+                      <button
+                        type="button"
+                        key={fr.id}
+                        onClick={async () => {
+                          try {
+                            const endpoint = owned ? '/api/game/cosmetics/equip' : '/api/game/cosmetics/buy';
+                            const res = await apiFetch(endpoint, {
+                              method: 'POST',
+                              body: JSON.stringify({ category: 'frame', itemId: fr.id })
+                            });
+                            if (res.user) setUser(res.user);
+                            showToast(res.message || `Đã trang bị ${fr.name}!`);
+                          } catch (err) {
+                            showToast(err.message, 'error');
+                          }
+                        }}
+                        className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 cursor-pointer transition ${
+                          equipped
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : owned
+                            ? 'bg-[#111216] border-emerald-500/40 text-emerald-200 hover:border-emerald-400'
+                            : 'bg-[#111216] border-[#2b2e3a] text-gray-300 hover:border-amber-400/60'
+                        }`}
+                      >
+                        <div className="py-1">
+                          <AvatarWithFrame src={avatar || user.avatar} alt={fr.name} frameId={fr.id} size={46} />
+                        </div>
+                        <span className="text-[10px] font-bold truncate w-full text-center">{fr.name}</span>
+                        <span className={`text-[9px] font-bold ${equipped ? 'text-amber-300' : owned ? 'text-emerald-400' : 'text-rose-300'}`}>
+                          {equipped ? '✓ Đang Dùng' : owned ? 'Trang Bị' : `Mua ${fr.priceLinhThach} LT`}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
