@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../api';
+import HomeGameShopSection from '../components/HomeGameShopSection';
 import IllustratedIcon from '../components/IllustratedIcon';
 
 const HOME_SHORTCUTS = [
@@ -701,6 +702,9 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      {/* ==================== SHOP VẬT PHẨM GAME TRỰC TIẾP TẠI TRANG CHỦ ==================== */}
+      <HomeGameShopSection />
     </div>
   );
 }
