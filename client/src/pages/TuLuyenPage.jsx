@@ -1217,8 +1217,9 @@ export default function TuLuyenPage() {
           )}
         </AnimatePresence>
 
-        {/* ==================== BOTTOM 6-MEDALLION CIRCULAR DOCK ==================== */}
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 sm:gap-4 px-3 sm:px-5 py-2 rounded-full bg-[#faf6ec]/92 backdrop-blur-md border border-[#c8bd9f] shadow-2xl">
+        {/* ==================== BOTTOM 6-MEDALLION CIRCULAR DOCK (NON-OVERLAPPING) ==================== */}
+        <div className="relative z-20 mt-auto w-full flex justify-center py-3 px-3 bg-[#f7f4ec]/95 backdrop-blur-md border-t border-[#d2c9b6]">
+          <div className="flex items-center gap-2 sm:gap-4 px-3 sm:px-5 py-1.5 rounded-full bg-[#faf6ec] border border-[#c8bd9f] shadow-md">
           {DOCK_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -1249,6 +1250,7 @@ export default function TuLuyenPage() {
               </button>
             );
           })}
+          </div>
         </div>
       </div>
 
