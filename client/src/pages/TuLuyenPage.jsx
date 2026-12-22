@@ -30,6 +30,8 @@ import { apiFetch } from '../api';
 import ThuyMacSimFlow from '../components/ThuyMacSimFlow';
 import ThuyMacBossArena from '../components/ThuyMacBossArena';
 import AnimatedSkinAura, { getSkinAsset } from '../components/AnimatedSkinAura';
+import TuTienCardGame from '../components/TuTienCardGame';
+import MaSoiTuTienGame from '../components/MaSoiTuTienGame';
 
 const DOCK_ITEMS = [
   { id: 'nhan_vat', label: 'Nhân Vật', icon: User },
@@ -97,6 +99,27 @@ export default function TuLuyenPage() {
     const qTab = searchParams.get('tab');
     if (qTab === 'boss') setActiveView('boss');
   }, [searchParams]);
+
+  // Persist joined Sect locally & auto-restore if Render free tier restarted between sessions
+  useEffect(() => {
+    if (!user?.id) return;
+    const key = `temv_sect_${user.id}`;
+    if (user?.thuyMac?.sectId) {
+      localStorage.setItem(key, user.thuyMac.sectId);
+      return;
+    }
+    const savedSectId = localStorage.getItem(key);
+    if (savedSectId && !busy) {
+      apiFetch('/api/game/thuymac/sect/join', {
+        method: 'POST',
+        body: JSON.stringify({ sectId: savedSectId, silentRestore: true })
+      })
+        .then((data) => {
+          if (data?.user) setUser(data.user);
+        })
+        .catch(() => {});
+    }
+  }, [user?.id, user?.thuyMac?.sectId]);
 
   const requireLogin = () => {
     if (!user) {
@@ -171,7 +194,12 @@ export default function TuLuyenPage() {
         method: 'POST',
         body: JSON.stringify(body)
       });
-      if (data.user) setUser(data.user);
+      if (data.user) {
+        if (data.user?.id && data.user?.thuyMac?.sectId) {
+          localStorage.setItem(`temv_sect_${data.user.id}`, data.user.thuyMac.sectId);
+        }
+        setUser(data.user);
+      }
       if (data.message) showToast(data.message);
       if (onSuccess) onSuccess(data);
     } catch (err) {
@@ -1316,8 +1344,9 @@ export default function TuLuyenPage() {
                     {skins.map((skin) => {
                       const owned = (user?.ownedSkins || ['skin_default']).includes(skin.id);
                       const equipped = (user?.equippedSkin || 'skin_default') === skin.id;
+                      const priceLT = Number(skin.priceLinhThach ?? skin.price ?? 0);
                       return (
-                        <div key={skin.id} className="rounded-2xl overflow-hidden bg-[#faf7f0] border border-[#cfc4ab] flex flex-col justify-between">
+                        <div key={skin.id} className="rounded-2xl overflow-hidden bg-[#faf7f0] border border-[#cfc4ab] flex flex-col justify-between shadow-sm">
                           <div>
                             <div className="h-48 bg-gradient-to-b from-[#eae5d8] to-[#f4f1ea] relative overflow-hidden flex items-center justify-center p-2">
                               <img
@@ -1325,12 +1354,21 @@ export default function TuLuyenPage() {
                                 alt={skin.name}
                                 className="max-h-full w-auto object-contain drop-shadow"
                               />
+                              <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-amber-500/95 text-[#1f2e3a] text-[10px] font-extrabold shadow">
+                                {priceLT === 0 ? 'Miễn Phí' : `💎 ${priceLT.toLocaleString('vi-VN')} LT`}
+                              </span>
                               <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#1a4d4c]/90 text-[#faf7f0] text-[10px] font-bold">
                                 +{skin.bonusPower || 0} Lực
                               </span>
                             </div>
-                            <div className="p-3">
+                            <div className="p-3 space-y-1">
                               <div className="font-bold text-sm text-[#1f2e3a]">{skin.name}</div>
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-[#5e7180] font-semibold">{skin.rarity || skin.tag || 'Pháp Y'}</span>
+                                <span className="font-bold text-[#a63d2d]">
+                                  {priceLT === 0 ? 'Tặng Tân Thủ' : `${priceLT.toLocaleString('vi-VN')} Linh Thạch`}
+                                </span>
+                              </div>
                             </div>
                           </div>
                           <div className="px-3 pb-3">
@@ -1348,10 +1386,10 @@ export default function TuLuyenPage() {
                             ) : (
                               <button
                                 onClick={() => callGameApi('/api/game/skins/buy', { skinId: skin.id })}
-                                disabled={busy || linhThach < (skin.priceLinhThach || 0)}
+                                disabled={busy || linhThach < priceLT}
                                 className="w-full py-2 rounded-xl bg-[#a63d2d] disabled:opacity-45 text-[#faf7f0] text-xs font-bold cursor-pointer"
                               >
-                                Mua • {skin.priceLinhThach || 0} Linh Thạch
+                                Mua • {priceLT.toLocaleString('vi-VN')} Linh Thạch
                               </button>
                             )}
                           </div>
@@ -1383,10 +1421,10 @@ export default function TuLuyenPage() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h2 className="text-3xl font-bold text-[#1f2e3a]" style={{ fontFamily: "'Charm', cursive" }}>
-                          Bí Cảnh Trảm Yêu Vương — Quyết Chiến Kiểu Pokémon
+                          Bí Cảnh Trảm Yêu Vương — Thập Nhất Đại Cổ Boss Thủy Mặc
                         </h2>
                         <p className="text-xs text-[#5e7180]">
-                          Chọn Yêu Vương (nổi bật <strong>Ma Lang Hỏa Thần</strong>) để vào trận đánh theo lượt: vung kiếm chém quái, Vạn Kiếm Quy Tông &amp; đón đỡ Lửa Địa Ngục!
+                          Khiêu chiến <strong>Hắc Long Họa Cổ</strong> cùng 10 Yêu Vương cổ trang tách nền (Nghệ Thuật &amp; Văn Nhân • Thần Thú &amp; Cổ Vật • Tà Dị &amp; Hư Không)!
                         </p>
                       </div>
                     </div>
@@ -1397,21 +1435,31 @@ export default function TuLuyenPage() {
                           className="rounded-2xl overflow-hidden bg-[#faf7f0] border border-[#cfc4ab] shadow-sm flex flex-col justify-between"
                         >
                           <div>
-                            <div className="h-36 bg-[#eae5d8] relative overflow-hidden">
+                            <div className="h-44 bg-gradient-to-b from-[#e4dfd0] via-[#efeae0] to-[#f7f4ec] relative overflow-hidden flex items-center justify-center p-2">
                               <img
                                 src={b.image || '/assets/thuymac/boss_arena_bg.jpg'}
                                 alt={b.name}
-                                className="w-full h-full object-cover"
+                                className="max-h-full w-auto object-contain drop-shadow-md"
                               />
+                              {b.group && (
+                                <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#1f2e3a]/85 text-[#f4e4bc] text-[10px] font-bold">
+                                  {b.group}
+                                </span>
+                              )}
                               <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#a63d2d] text-[#faf7f0] text-[10px] font-bold">
-                                HP: {((b.maxHp || 2000) * 2).toLocaleString('vi-VN')}
+                                HP: {(b.maxHp || 2000).toLocaleString('vi-VN')}
                               </span>
                             </div>
                             <div className="p-4">
                               <div className="font-bold text-base text-[#1f2e3a]">{b.name}</div>
-                              <div className="text-xs text-[#5e7180] mt-1">
-                                Thưởng: +{b.rewards?.exp || 0} Tu Vi • +{b.rewards?.danDuoc || 0} Đan Dược
-                                {b.rewards?.doKiepPhu ? ` • +${b.rewards.doKiepPhu} Độ Kiếp Phù` : ''}
+                              <div className="text-[11px] font-semibold text-[#a63d2d]">{b.title}</div>
+                              {b.description && (
+                                <p className="text-[11px] text-[#5e7180] mt-1 line-clamp-2">{b.description}</p>
+                              )}
+                              <div className="text-xs text-[#1a4d4c] font-semibold mt-2">
+                                Thưởng: +{b.rewards?.exp || 0} Tu Vi
+                                {b.rewards?.linhThach ? ` • +${b.rewards.linhThach} Linh Thạch` : ''}
+                                {b.rewards?.danDuoc ? ` • +${b.rewards.danDuoc} Đan` : ''}
                               </div>
                             </div>
                           </div>
@@ -1433,6 +1481,28 @@ export default function TuLuyenPage() {
                 )}
               </div>
             )}
+
+            {/* ========== 7. ĐÁNH BÀI TU TIÊN (52 LÁ • 8 CHẾ ĐỘ • CƯỢC LINH THẠCH) ========== */}
+            {activeView === 'card_game' && (
+              <div className="relative flex-1 p-4 sm:p-6 pb-28">
+                <TuTienCardGame
+                  user={user}
+                  onSettle={(payload) => callGameApi('/api/game/minigame/settle', payload)}
+                  onExit={() => setActiveView('son_phong')}
+                />
+              </div>
+            )}
+
+            {/* ========== 8. MA SÓI TU TIÊN (WEREWOLF • 14 VAI TRÒ • 3 PHE) ========== */}
+            {activeView === 'ma_soi' && (
+              <div className="relative flex-1 p-4 sm:p-6 pb-28">
+                <MaSoiTuTienGame
+                  user={user}
+                  onSettle={(payload) => callGameApi('/api/game/minigame/settle', payload)}
+                  onExit={() => setActiveView('son_phong')}
+                />
+              </div>
+            )}
           </>
         )}
 
@@ -1446,8 +1516,10 @@ export default function TuLuyenPage() {
               className="absolute bottom-24 right-4 sm:right-12 z-30 w-60 space-y-2"
             >
               {[
+                { label: '🃏 Đánh Bài Tu Tiên (52 Lá)', sub: '8 Chế Độ • 💎', onClick: () => { if (!requireLogin()) return; setLichLuyenOpen(false); setSimModeOpen(false); setActiveView('card_game'); } },
+                { label: '🐺 Ma Sói Tu Tiên', sub: '14 Vai Trò', onClick: () => { if (!requireLogin()) return; setLichLuyenOpen(false); setSimModeOpen(false); setActiveView('ma_soi'); } },
+                { label: '🐉 Bí Cảnh Yêu Vương', sub: '11 Cổ Boss', onClick: () => { setLichLuyenOpen(false); setSimModeOpen(false); setActiveView('boss'); } },
                 { label: `Trấn Yêu Tháp (Tầng ${tm.towerFloor || 1})`, sub: '5 💎', onClick: () => callGameApi('/api/game/thuymac/expedition', { type: 'tran_yeu_thap' }) },
-                { label: 'Bí Cảnh Yêu Vương', sub: 'Đánh Boss', onClick: () => { setLichLuyenOpen(false); setSimModeOpen(false); setActiveView('boss'); } },
                 { label: 'Đẩy Lùi Thú Triều', sub: '5 💎 • Đan', onClick: () => callGameApi('/api/game/thuymac/expedition', { type: 'thu_trieu' }) },
                 { label: 'Hộ Tống Tiêu Cục', sub: '5 💎 • Linh Thạch', onClick: () => callGameApi('/api/game/thuymac/expedition', { type: 'ho_tong' }) },
                 { label: 'Thí Luyện Khí', sub: '5 💎 • Thuộc Tính', onClick: () => callGameApi('/api/game/thuymac/expedition', { type: 'thi_luyen_khi' }) }

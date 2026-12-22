@@ -95,15 +95,17 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
       const vfx = vfxRef.current;
       vfx.time += dt;
 
-      // Ambient hellfire embers around Boss
-      if (Math.random() < 0.4) {
+      // Ambient themed particles around Boss (ink drops / gold sparks / hellfire embers)
+      if (Math.random() < 0.45) {
+        const primary = boss?.color || '#2dd4bf';
+        const secondary = boss?.secondaryColor || '#a5f3fc';
         vfx.particles.push({
-          x: BOSS_POS.x + (Math.random() - 0.5) * 180,
-          y: BOSS_POS.y + (Math.random() - 0.3) * 110,
-          vx: (Math.random() - 0.5) * 28,
-          vy: -35 - Math.random() * 50,
-          r: 2.5 + Math.random() * 4,
-          color: Math.random() > 0.3 ? '#2dd4bf' : '#a5f3fc',
+          x: BOSS_POS.x + (Math.random() - 0.5) * 195,
+          y: BOSS_POS.y + (Math.random() - 0.3) * 120,
+          vx: (Math.random() - 0.5) * 32,
+          vy: -32 - Math.random() * 52,
+          r: 2.5 + Math.random() * 4.5,
+          color: Math.random() > 0.35 ? primary : secondary,
           life: 0.9,
           maxLife: 1.4
         });
@@ -840,23 +842,64 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
 
         {/* TOP-RIGHT BOSS */}
         <div className="absolute right-[6%] sm:right-[10%] top-[10%] sm:top-[12%] z-10 w-[38%] max-w-[300px] flex flex-col items-center">
-          <div className="absolute bottom-2 w-[82%] h-8 rounded-full bg-[#0f766e]/35 blur-md" />
+          {/* Animated Ink-Dragon / Boss Mystical Aura */}
+          {boss?.id === 'boss_hac_long' ? (
+            <>
+              <motion.div
+                animate={{ rotate: 360, scale: [0.95, 1.08, 0.95] }}
+                transition={{ rotate: { duration: 18, repeat: Infinity, ease: 'linear' }, scale: { duration: 3.2, repeat: Infinity, ease: 'easeInOut' } }}
+                className="absolute inset-0 -m-4 rounded-full border-2 border-dashed border-amber-400/50 bg-[radial-gradient(circle,rgba(15,23,42,0.45)_0%,rgba(245,158,11,0.12)_55%,transparent_75%)] pointer-events-none"
+              />
+              <motion.div
+                animate={{ y: [0, -16, 0], rotate: [-12, 10, -12], opacity: [0.65, 1, 0.65] }}
+                transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute -left-5 top-6 px-1.5 py-2 rounded bg-[#f5e6c4]/90 border border-[#8b5e34] text-[10px] font-bold text-[#1f2937] shadow pointer-events-none"
+              >
+                敕
+              </motion.div>
+              <motion.div
+                animate={{ y: [0, 14, 0], rotate: [10, -14, 10], opacity: [0.65, 1, 0.65] }}
+                transition={{ duration: 3.9, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute -right-4 top-12 px-1.5 py-2 rounded bg-[#f5e6c4]/90 border border-[#8b5e34] text-[10px] font-bold text-[#991b1b] shadow pointer-events-none"
+              >
+                龍
+              </motion.div>
+            </>
+          ) : (
+            <motion.div
+              animate={{ scale: [0.95, 1.06, 0.95], opacity: [0.35, 0.6, 0.35] }}
+              transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute inset-2 rounded-full blur-2xl pointer-events-none"
+              style={{ backgroundColor: `${boss?.color || '#0f766e'}44` }}
+            />
+          )}
+          <div
+            className="absolute bottom-2 w-[82%] h-8 rounded-full blur-md"
+            style={{ backgroundColor: `${boss?.color || '#0f766e'}55` }}
+          />
           <motion.img
             src={bossImage}
             alt={boss?.name}
             animate={
               bossAnim === 'lunge_bite'
-                ? { x: [-10, -340, -310, 0], y: [0, 145, 130, 0], scale: [1, 1.22, 1.15, 1] }
+                ? { x: [-10, -340, -310, 0], y: [0, 145, 130, 0], scale: [1, 1.24, 1.15, 1], rotate: [0, -8, -4, 0] }
                 : bossAnim === 'claw'
-                ? { x: [0, -75, 0], y: [0, 28, 0] }
+                ? { x: [0, -82, 0], y: [0, 28, 0], rotate: [0, -6, 0] }
                 : bossAnim === 'breath'
-                ? { x: [0, 22, -16, 0], scale: [1, 1.09, 1] }
+                ? { x: [0, 24, -18, 0], scale: [1, 1.12, 1], rotate: [0, 4, -3, 0] }
                 : bossAnim === 'hit'
                 ? { x: [0, 18, -14, 10, 0], filter: ['brightness(1)', 'brightness(2.2)', 'brightness(1)'] }
-                : { y: [0, -7, 0] }
+                : boss?.id === 'boss_hac_long'
+                ? { y: [0, -14, -4, -12, 0], x: [0, -7, 5, -3, 0], rotate: [-2.5, 2.5, -1.5, 2, -2.5], scale: [1, 1.045, 0.99, 1.03, 1] }
+                : { y: [0, -9, 0], scale: [1, 1.025, 1] }
             }
-            transition={bossAnim === 'idle' ? { duration: 2.3, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.72 }}
-            className="w-full h-auto max-h-[235px] object-contain drop-shadow-[0_10px_22px_rgba(20,184,166,0.5)]"
+            transition={
+              bossAnim === 'idle'
+                ? { duration: boss?.id === 'boss_hac_long' ? 3.8 : 2.5, repeat: Infinity, ease: 'easeInOut' }
+                : { duration: 0.72 }
+            }
+            className="relative z-10 w-full h-auto max-h-[245px] object-contain"
+            style={{ filter: `drop-shadow(0 12px 24px ${boss?.color || '#14b8a6'}88)` }}
           />
           <AnimatePresence>
             {floatingTag && floatingTag.target === 'boss' && (

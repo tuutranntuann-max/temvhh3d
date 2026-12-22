@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { createInitialDb } = require('./seedData');
+const { createInitialDb, SKINS, BOSSES } = require('./seedData');
 const { hashPassword } = require('../utils/auth');
 
 const DB_PATH = path.join(__dirname, 'database.json');
@@ -124,6 +124,32 @@ function loadDb() {
       const raw = fs.readFileSync(DB_PATH, 'utf8');
       db = JSON.parse(raw);
       let changed = ensureRealAccountsOnly(db);
+      // Sync skin Linh Thạch prices and latest 11 ink-wash bosses from seedData
+      if (Array.isArray(SKINS) && SKINS.length) {
+        const currentSkins = Array.isArray(db.skins) ? db.skins : [];
+        let skinChanged = currentSkins.length !== SKINS.length;
+        const mergedSkins = SKINS.map((seedSkin) => {
+          const prev = currentSkins.find((s) => s.id === seedSkin.id) || {};
+          if (prev.priceLinhThach !== seedSkin.priceLinhThach || prev.currency !== seedSkin.currency) {
+            skinChanged = true;
+          }
+          return { ...prev, ...seedSkin };
+        });
+        if (skinChanged) {
+          db.skins = mergedSkins;
+          changed = true;
+        }
+      }
+      if (Array.isArray(BOSSES) && BOSSES.length) {
+        const hasAllNewBosses =
+          Array.isArray(db.bosses) &&
+          db.bosses.length === BOSSES.length &&
+          BOSSES.every((b, i) => db.bosses[i]?.id === b.id && db.bosses[i]?.image === b.image);
+        if (!hasAllNewBosses) {
+          db.bosses = JSON.parse(JSON.stringify(BOSSES));
+          changed = true;
+        }
+      }
       for (const story of db.stories || []) {
         if (story.type !== 'comic') continue;
         const cleanChapters = (story.chapters || []).filter((chapter) => {

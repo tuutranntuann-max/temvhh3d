@@ -3485,17 +3485,23 @@ app.post('/api/game/skins/buy', requireAuth, (req, res) => {
   const skin = db.skins.find((s) => s.id === skinId);
   if (!skin) return res.status(404).json({ error: 'Không tìm thấy Pháp Y / Skin này.' });
 
+  req.user.ownedSkins = Array.isArray(req.user.ownedSkins) ? req.user.ownedSkins : ['skin_default'];
   if (req.user.ownedSkins.includes(skin.id)) {
     return res.status(400).json({ error: 'Đạo hữu đã sở hữu Skin này rồi!' });
   }
 
-  if (req.user.balance < skin.price) {
-    return res.status(400).json({ error: `Không đủ số dư ví! Cần ${skin.price.toLocaleString('vi-VN')}đ.` });
+  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+  const costLT = Number(skin.priceLinhThach ?? skin.price ?? 0);
+  if ((req.user.items.linhThach || 0) < costLT) {
+    return res.status(400).json({
+      error: `Không đủ Linh Thạch! Cần ${costLT.toLocaleString('vi-VN')} Linh Thạch (hiện có ${(req.user.items.linhThach || 0).toLocaleString('vi-VN')}).`
+    });
   }
-  req.user.balance -= skin.price;
+  req.user.items.linhThach = Math.max(0, (req.user.items.linhThach || 0) - costLT);
 
   req.user.ownedSkins.push(skin.id);
   req.user.equippedSkin = skin.id;
+  appendThuyMacLog(req.user, 'milestone', `Sở hữu Pháp Y 【${skin.name}】 (-${costLT.toLocaleString('vi-VN')} Linh Thạch)!`);
   saveDb();
 
   res.json({
@@ -4142,20 +4148,55 @@ app.post('/api/game/thuymac/sim/finish', requireAuth, (req, res) => {
 
 // ==================== TÔNG MÔN, HƯỚNG TU LUYỆN & LỊCH LUYỆN ====================
 app.post('/api/game/thuymac/sect/join', requireAuth, (req, res) => {
-  const { sectId } = req.body || {};
+  const { sectId, silentRestore } = req.body || {};
   const sect = THUY_MAC_SECTS.find((s) => s.id === sectId);
   if (!sect) return res.status(404).json({ error: 'Không tìm thấy tông môn này!' });
   const tm = ensureThuyMacState(req.user);
   if (tm.sectId) {
+    if (tm.sectId === sect.id || silentRestore) {
+      return res.json({ user: sanitizeUser(req.user), sect: THUY_MAC_SECTS.find((s) => s.id === tm.sectId) || sect });
+    }
     const existing = THUY_MAC_SECTS.find((s) => s.id === tm.sectId);
     return res.status(400).json({
       error: `Đạo hữu đã bái nhập 【${existing?.name || tm.sectId}】 rồi! Cơ chế bái tông chỉ áp dụng duy nhất 1 lần cho tài khoản mới.`
     });
   }
   tm.sectId = sect.id;
-  appendThuyMacLog(req.user, 'milestone', `Bái nhập 【${sect.name}】 (${sect.tag} • ${sect.alignment}), lĩnh hội ${sect.manualName}!`);
+  if (!silentRestore) {
+    appendThuyMacLog(req.user, 'milestone', `Bái nhập 【${sect.name}】 (${sect.tag} • ${sect.alignment}), lĩnh hội ${sect.manualName}!`);
+  }
   saveDb();
-  res.json({ user: sanitizeUser(req.user), sect, message: `Chúc mừng đạo hữu đã bái nhập ${sect.name}! (Tông môn gắn bó trọn đời)` });
+  res.json({
+    user: sanitizeUser(req.user),
+    sect,
+    message: silentRestore ? undefined : `Chúc mừng đạo hữu đã bái nhập ${sect.name}! (Tông môn gắn bó trọn đời)`
+  });
+});
+
+// ==================== MINIGAME LINH THẠCH SETTLE (ĐÁNH BÀI TU TIÊN & MA SÓI) ====================
+app.post('/api/game/minigame/settle', requireAuth, (req, res) => {
+  const { game = 'card', mode = '', delta = 0, note = '' } = req.body || {};
+  const numericDelta = Math.round(Number(delta) || 0);
+  if (numericDelta < -50000 || numericDelta > 100000) {
+    return res.status(400).json({ error: 'Giá trị Linh Thạch không hợp lệ.' });
+  }
+  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+  const currentLT = Number(req.user.items.linhThach) || 0;
+  if (numericDelta < 0 && currentLT + numericDelta < 0) {
+    return res.status(400).json({ error: 'Không đủ Linh Thạch để đặt cược!' });
+  }
+  req.user.items.linhThach = Math.max(0, currentLT + numericDelta);
+  if (numericDelta !== 0) {
+    const sign = numericDelta > 0 ? `+${numericDelta}` : `${numericDelta}`;
+    const label = game === 'werewolf' ? 'Ma Sói Tu Tiên' : `Đánh Bài Tu Tiên (${mode || 'Tú Lơ Khơ'})`;
+    appendThuyMacLog(req.user, numericDelta > 0 ? 'reward' : 'event', `${label}: ${sign} Linh Thạch${note ? ` • ${note}` : ''}`);
+  }
+  saveDb();
+  res.json({
+    user: sanitizeUser(req.user),
+    linhThach: req.user.items.linhThach,
+    message: note || (numericDelta >= 0 ? `Nhận +${numericDelta} Linh Thạch!` : `Cược ${numericDelta} Linh Thạch`)
+  });
 });
 
 app.post('/api/game/thuymac/path', requireAuth, (req, res) => {
