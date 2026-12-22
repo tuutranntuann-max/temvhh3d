@@ -568,13 +568,11 @@ export default function TuLuyenPage() {
                       </span>
                     </div>
                     <div className="relative my-3 w-64 h-72 flex items-center justify-center">
-                      <div className="absolute bottom-3 w-44 h-8 rounded-full bg-[#1a4d4c]/25 blur-md" />
-                      <motion.img
+                      <div className="absolute bottom-3 w-40 h-7 rounded-full bg-[#1a4d4c]/22 blur-md" />
+                      <img
                         src="/assets/thuymac/cultivator_stand.png"
                         alt={user?.displayName || 'Tu Sĩ'}
-                        animate={{ y: [0, -7, 0], scaleY: [1, 1.025, 1] }}
-                        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
-                        className="relative z-10 max-h-[275px] w-auto object-contain drop-shadow-[0_10px_18px_rgba(26,77,76,0.38)]"
+                        className="relative z-10 max-h-[275px] w-auto object-contain drop-shadow-[0_10px_18px_rgba(26,77,76,0.32)]"
                       />
                     </div>
                     <div className="w-full max-w-sm space-y-2.5">
@@ -818,19 +816,14 @@ export default function TuLuyenPage() {
                         </button>
                       </div>
 
-                      {/* Lively Animated Sitting Cultivator over the Golden Lotus Altar */}
-                      <motion.div
-                        animate={{ y: [0, -9, 0], scaleY: [1, 1.022, 1] }}
-                        transition={{ duration: 3.1, repeat: Infinity, ease: 'easeInOut' }}
-                        className="relative z-10 flex items-center justify-center"
-                      >
-                        <div className="absolute -inset-4 rounded-full bg-amber-300/25 blur-2xl animate-pulse" />
+                      {/* Clean Isolated Sitting Cultivator resting directly on the Golden Lotus Altar */}
+                      <div className="relative z-10 flex items-center justify-center translate-y-4">
                         <img
                           src="/assets/thuymac/cultivator_sit.png"
                           alt="Tu Sĩ Ngồi Thiền"
-                          className="relative z-10 max-h-[230px] sm:max-h-[270px] w-auto object-contain drop-shadow-[0_12px_22px_rgba(196,147,59,0.5)]"
+                          className="relative z-10 max-h-[205px] sm:max-h-[235px] w-auto object-contain drop-shadow-[0_10px_20px_rgba(36,48,60,0.45)]"
                         />
-                      </motion.div>
+                      </div>
                     </div>
 
                     {/* Realm Bar + Central Circular Linh Lực Tụ Trận Orb */}
