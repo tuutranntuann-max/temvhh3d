@@ -28,8 +28,8 @@ export const SKIN_ASSETS = {
     aura: 'cosmos_orbs'
   },
   skin_golden_emperor: {
-    stand: '/assets/skins/standing_golden_emperor.jpg',
-    sit: '/assets/skins/skin_golden_emperor.jpg',
+    stand: '/assets/thuymac/skins/dragon_stand.png',
+    sit: '/assets/thuymac/skins/dragon_sit.png',
     aura: 'golden_dragon'
   }
 };
@@ -45,6 +45,7 @@ export default function AnimatedSkinAura({
   pose = 'sit',
   fallbackImage,
   heightClass = 'h-[235px] sm:h-[270px]',
+  showAura = true,
   showHairWind = true
 }) {
   const entry = SKIN_ASSETS[skinId] || SKIN_ASSETS.skin_default;
@@ -52,8 +53,7 @@ export default function AnimatedSkinAura({
     (pose === 'stand' ? entry.stand : entry.sit) ||
     fallbackImage ||
     '/assets/thuymac/cultivator_sit.png';
-  const aura = entry.aura || 'default';
-  const isCircularFallback = skinId === 'skin_golden_emperor';
+  const aura = showAura ? entry.aura || 'default' : 'none';
 
   return (
     <div className="relative inline-flex items-center justify-center select-none">
@@ -244,28 +244,32 @@ export default function AnimatedSkinAura({
         </>
       )}
 
-      {/* ==================== CHARACTER SPRITE (STILL & SHARP + HAIR WIND) ==================== */}
-      <div className={`relative z-10 flex items-center justify-center ${heightClass}`}>
+      {/* ==================== CHARACTER SPRITE (STILL & SHARP + LOTUS BASE) ==================== */}
+      <div className={`relative z-10 flex flex-col items-center justify-center ${heightClass}`}>
+        {pose === 'sit' && skinId === 'skin_cosmos_god' && (
+          <img
+            src="/assets/thuymac/skins/cosmos_lotus.png"
+            alt=""
+            aria-hidden="true"
+            className="absolute -bottom-6 w-[210px] sm:w-[245px] h-auto object-contain pointer-events-none z-0 drop-shadow-[0_6px_14px_rgba(126,34,206,0.5)]"
+          />
+        )}
         <img
           src={src}
           alt="Tu Sĩ"
-          className={`max-h-full w-auto object-contain ${
-            isCircularFallback
-              ? 'rounded-full border-2 border-[#c4933b] shadow-2xl aspect-square object-cover object-top'
-              : 'drop-shadow-[0_12px_22px_rgba(36,48,60,0.45)]'
-          }`}
+          className="relative z-10 max-h-full w-auto object-contain drop-shadow-[0_12px_22px_rgba(36,48,60,0.45)]"
         />
-        {showHairWind && !isCircularFallback && (
+        {showHairWind && (
           <img
             src={src}
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 m-auto max-h-full w-auto object-contain pointer-events-none opacity-85"
+            className="absolute inset-0 m-auto z-20 max-h-full w-auto object-contain pointer-events-none opacity-85"
             style={{
               filter: 'url(#temvHairWind)',
               clipPath:
                 pose === 'sit'
-                  ? 'polygon(0% 0%, 100% 0%, 100% 56%, 68% 56%, 59% 18%, 41% 18%, 32% 56%, 0% 56%)'
+                  ? 'polygon(0% 0%, 100% 0%, 100% 56%, 70% 56%, 62% 20%, 38% 20%, 30% 56%, 0% 56%)'
                   : 'polygon(0% 0%, 100% 0%, 100% 34%, 64% 34%, 64% 12%, 36% 12%, 36% 34%, 0% 34%)'
             }}
           />

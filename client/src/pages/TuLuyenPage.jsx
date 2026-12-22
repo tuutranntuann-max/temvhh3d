@@ -585,7 +585,9 @@ export default function TuLuyenPage() {
                         skinId={user?.equippedSkin || 'skin_default'}
                         pose="stand"
                         fallbackImage={currentSkin.image}
-                        heightClass="h-[255px]"
+                        heightClass="h-[260px]"
+                        showAura={false}
+                        showHairWind={false}
                       />
                     </div>
                     <div className="w-full max-w-sm space-y-2.5">
@@ -877,9 +879,44 @@ export default function TuLuyenPage() {
 
                 {tuLuyenSubTab === 'canh_gioi' ? (
                   <>
-                    {/* Center: Equipped Skin Sitting Cultivator + Dynamic Rotating Halo / Orbs / Swords / Dragon */}
+                    {/* Center: Rotating Golden Lotus Mandala Halo + Equipped Skin Sitting Cultivator */}
                     <div className="relative z-10 flex-1 flex items-center justify-center py-6">
-                      <div className="translate-y-2">
+                      {meditateBgMode === 'lotus' && (
+                        <motion.svg
+                          viewBox="0 0 360 360"
+                          animate={{ rotate: [0, 360] }}
+                          transition={{ duration: 34, repeat: Infinity, ease: 'linear' }}
+                          className="absolute w-[340px] h-[340px] sm:w-[410px] sm:h-[410px] pointer-events-none opacity-85"
+                        >
+                          <defs>
+                            <radialGradient id="lotusWheelGlow" cx="50%" cy="50%" r="50%">
+                              <stop offset="40%" stopColor="#fef08a" stopOpacity="0.22" />
+                              <stop offset="82%" stopColor="#d97706" stopOpacity="0.18" />
+                              <stop offset="100%" stopColor="#b45309" stopOpacity="0" />
+                            </radialGradient>
+                          </defs>
+                          <circle cx="180" cy="180" r="168" fill="url(#lotusWheelGlow)" />
+                          <circle cx="180" cy="180" r="132" fill="none" stroke="#d4a038" strokeWidth="2.2" strokeDasharray="8 6" />
+                          <circle cx="180" cy="180" r="110" fill="none" stroke="#eab308" strokeWidth="1.6" />
+                          {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+                            <g key={deg} transform={`rotate(${deg} 180 180)`}>
+                              <path
+                                d="M180 14 C194 42 202 68 180 94 C158 68 166 42 180 14 Z"
+                                fill="rgba(250, 204, 21, 0.14)"
+                                stroke="#ca8a04"
+                                strokeWidth="1.6"
+                              />
+                              <path
+                                d="M180 34 C188 52 192 68 180 84 C168 68 172 52 180 34 Z"
+                                fill="none"
+                                stroke="#fef08a"
+                                strokeWidth="1.1"
+                              />
+                            </g>
+                          ))}
+                        </motion.svg>
+                      )}
+                      <div className="relative z-10 translate-y-2">
                         <AnimatedSkinAura
                           skinId={user?.equippedSkin || 'skin_default'}
                           pose="sit"
