@@ -1269,9 +1269,10 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 });
 
 app.put('/api/auth/profile', requireAuth, (req, res) => {
-  const { displayName, avatar, email, phone, bio, bgmName, bgmUrl, bgmArtist, bgmCover, sectName, titleBanner } = req.body || {};
+  const { displayName, avatar, coverImage, email, phone, bio, bgmName, bgmUrl, bgmArtist, bgmCover, sectName, titleBanner } = req.body || {};
   if (displayName !== undefined) req.user.displayName = displayName.trim();
   if (avatar !== undefined) req.user.avatar = avatar;
+  if (coverImage !== undefined) req.user.coverImage = String(coverImage || '').trim();
   if (email !== undefined && email.trim()) req.user.email = email.trim().toLowerCase();
   if (phone !== undefined) req.user.phone = String(phone).trim();
   if (bio !== undefined) req.user.bio = bio;
@@ -1306,11 +1307,28 @@ app.get('/api/users/:id/public', optionalAuth, (req, res) => {
   );
   const isFollowing = Boolean(me && Array.isArray(me.followingIds) && me.followingIds.includes(target.id));
 
+  const friendsList = (Array.isArray(target.friends) ? target.friends : [])
+    .map((fid) => (db.users || []).find((u) => u.id === fid))
+    .filter(Boolean)
+    .map((f) => {
+      const sf = sanitizeUser(f);
+      return {
+        id: sf.id,
+        displayName: sf.displayName,
+        avatar: sf.avatar,
+        verified: sf.verified,
+        isOnline: sf.isOnline,
+        realmName: sf.realm?.name || 'Ngưng Khí Kỳ',
+        realmColor: sf.realm?.color || '#38bdf8'
+      };
+    });
+
   res.json({
     profile: {
       id: safe.id,
       displayName: safe.displayName,
       avatar: safe.avatar,
+      coverImage: normalizePublicUrl(safe.coverImage || '') || '',
       verified: safe.verified,
       isOnline: safe.isOnline,
       lastActiveAt: safe.lastActiveAt,
@@ -1328,6 +1346,7 @@ app.get('/api/users/:id/public', optionalAuth, (req, res) => {
       following: Number(safe.following) || 0,
       linhThach: Number(safe.items?.linhThach) || 0,
       posts: (safe.posts || []).slice(0, 30),
+      friendsList,
       createdAt: safe.createdAt,
       isFriend,
       friendRequestPending,
@@ -5752,8 +5771,33 @@ app.post('/api/admin/giftcodes', requireAdmin, (req, res) => {
     createdAt: new Date().toISOString()
   };
   db.giftCodes.unshift(gc);
+
+  // Tự động đẩy thông báo toàn hệ thống + cập nhật thanh chữ chạy trên màn hình!
+  const rewardParts = [];
+  if (gc.linhThach > 0) rewardParts.push(`${gc.linhThach.toLocaleString('vi-VN')} Linh Thạch`);
+  if (gc.tokens > 0) rewardParts.push(`${gc.tokens.toLocaleString('vi-VN')} Token AI`);
+  const rewardSummary = rewardParts.join(' + ');
+
+  db.notifications = Array.isArray(db.notifications) ? db.notifications : [];
+  db.notifications.unshift({
+    id: `notif_gc_${Date.now()}`,
+    userId: null,
+    title: `🎁 Mã Quà Tặng Mới: ${gc.code}`,
+    message: `Nhập mã [${gc.code}] tại mục Ví VIP để nhận ngay ${rewardSummary}! (Giới hạn ${gc.maxUses} lượt)`,
+    type: 'reward',
+    readBy: [],
+    createdAt: new Date().toISOString()
+  });
+
+  db.marqueeConfig = {
+    enabled: true,
+    text: `🎁 CODE QUÀ TẶNG MỚI: [${gc.code}] — Nhận ngay ${rewardSummary} (${gc.maxUses} lượt)! Vào mục Ví VIP → Nhập Mã Quà Tặng ngay đạo hữu ơi! ✨`,
+    speedSeconds: (db.marqueeConfig && db.marqueeConfig.speedSeconds) || 26,
+    updatedAt: new Date().toISOString()
+  };
+
   saveDb();
-  res.json({ giftCode: gc, message: `🎁 Đã tạo mã quà tặng "${gc.code}" (+${gc.tokens} Token AI, +${gc.linhThach} Linh Thạch)!` });
+  res.json({ giftCode: gc, message: `🎁 Đã tạo mã "${gc.code}" (+${gc.tokens} Token AI, +${gc.linhThach} Linh Thạch) & tự động phát chữ chạy thông báo toàn web!` });
 });
 
 app.put('/api/admin/giftcodes/:id', requireAdmin, (req, res) => {

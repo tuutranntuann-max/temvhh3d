@@ -47,7 +47,14 @@ export default function PublicProfilePage() {
       audioRef.current.pause();
       setPlayingBgm(false);
     } else {
-      audioRef.current.play().then(() => setPlayingBgm(true)).catch(() => {});
+      if (audioRef.current.src !== profile.bgmUrl) {
+        audioRef.current.src = profile.bgmUrl;
+        audioRef.current.load();
+      }
+      audioRef.current
+        .play()
+        .then(() => setPlayingBgm(true))
+        .catch(() => showToast('Bấm lại nút Phát để nghe nhạc trang cá nhân!', 'error'));
     }
   };
 
@@ -137,8 +144,17 @@ export default function PublicProfilePage() {
         <ArrowLeft className="w-3.5 h-3.5" /> Quay lại
       </button>
 
-      {/* Top Banner Card */}
-      <div className="bg-[#16171d] border border-[#242630] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-6">
+      {/* Top Banner Card with Cover Image */}
+      <div className="bg-[#16171d] border border-[#242630] rounded-3xl overflow-hidden">
+        <div className="relative h-40 sm:h-52 w-full bg-gradient-to-r from-[#13242b] via-[#1b1c29] to-[#271b24]">
+          <img
+            src={profile.coverImage || '/assets/thuymac/son_phong_bg.jpg'}
+            alt="Ảnh bìa"
+            className="w-full h-full object-cover opacity-85"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#16171d] via-[#16171d]/25 to-transparent" />
+        </div>
+        <div className="px-6 sm:px-8 pb-6 -mt-14 relative z-10 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-6">
         <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5">
           <div className="relative">
             <img
@@ -228,7 +244,34 @@ export default function PublicProfilePage() {
             {profile.isFollowing ? 'Đang Theo Dõi' : 'Theo Dõi'}
           </button>
         </div>
+        </div>
       </div>
+
+      {/* Bằng Hữu của đạo hữu này */}
+      {Array.isArray(profile.friendsList) && profile.friendsList.length > 0 && (
+        <div className="bg-[#16171d] border border-[#242630] rounded-2xl p-5 space-y-3">
+          <h3 className="text-sm font-bold text-white">👥 Bằng Hữu ({profile.friendsList.length})</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {profile.friendsList.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => navigate(`/profile/${f.id}`)}
+                className="p-2.5 rounded-xl bg-[#1e2029] hover:bg-[#262936] flex items-center gap-2.5 text-left transition cursor-pointer"
+              >
+                <div className="relative shrink-0">
+                  <img src={f.avatar || '/assets/skins/standing_default.jpg'} alt={f.displayName} className="w-9 h-9 rounded-full object-cover" />
+                  {f.isOnline && <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#1e2029]" />}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white truncate">{f.displayName}</div>
+                  <div className="text-[10px] text-amber-300 truncate">{f.realmName}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Stats + Profile Music Player */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4">

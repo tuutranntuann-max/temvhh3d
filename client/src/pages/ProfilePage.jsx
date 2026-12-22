@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { Navigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { Navigate, Link } from 'react-router-dom';
 import {
   Settings,
   Calendar,
@@ -14,10 +14,20 @@ import {
   BadgeCheck,
   Search,
   Play,
-  Pause
+  Pause,
+  Image as ImageIcon,
+  Users,
+  MessageSquare
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../api';
+
+const COVER_PRESETS = [
+  { name: 'Sơn Phong Thủy Mặc', url: '/assets/thuymac/son_phong_bg.jpg' },
+  { name: 'Tông Môn Tiên Cảnh', url: '/assets/thuymac/tong_mon_bg.jpg' },
+  { name: 'Hào Quang Liên Hoa', url: '/assets/thuymac/meditation_stage.jpg' },
+  { name: 'Đấu Trường Bát Quái', url: '/assets/thuymac/boss_arena_bg.jpg' }
+];
 
 const BGM_TRACKS = [
   { name: 'Tiên Nghịch Cổ Cầm Khúc', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
@@ -36,6 +46,10 @@ export default function ProfilePage() {
   const [sectName, setSectName] = useState(user?.sectName || '');
   const [titleBanner, setTitleBanner] = useState(user?.titleBanner || '');
   const [avatar, setAvatar] = useState(user?.avatar || '');
+  const [coverImage, setCoverImage] = useState(user?.coverImage || '');
+  const [coverModal, setCoverModal] = useState(false);
+  const [musicPickerOpen, setMusicPickerOpen] = useState(false);
+  const [friends, setFriends] = useState([]);
   const [bgmName, setBgmName] = useState(user?.bgmName || '');
   const [bgmUrl, setBgmUrl] = useState(user?.bgmUrl || '');
   const [bgmArtist, setBgmArtist] = useState(user?.bgmArtist || '');
@@ -45,6 +59,78 @@ export default function ProfilePage() {
   const [musicSearching, setMusicSearching] = useState(false);
   const [playingBgm, setPlayingBgm] = useState(false);
   const audioRef = useRef(null);
+
+  useEffect(() => {
+    if (!user) return;
+    apiFetch('/api/social/friends')
+      .then((res) => setFriends(res?.friends || []))
+      .catch(() => {});
+  }, [user?.id]);
+
+  const handleUploadCover = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await apiFetch('/api/upload', { method: 'POST', body: fd });
+      const saved = await apiFetch('/api/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify({ coverImage: res.url })
+      });
+      setCoverImage(res.url);
+      setUser(saved.user);
+      setCoverModal(false);
+      showToast('Đã cập nhật ảnh bìa trang cá nhân!');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleSelectCoverPreset = async (url) => {
+    try {
+      const saved = await apiFetch('/api/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify({ coverImage: url })
+      });
+      setCoverImage(url);
+      setUser(saved.user);
+      setCoverModal(false);
+      showToast('Đã đổi ảnh bìa trang cá nhân!');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleSelectMusicTrack = async (track) => {
+    try {
+      const saved = await apiFetch('/api/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify({
+          bgmName: track.title || track.name,
+          bgmUrl: track.previewUrl || track.url,
+          bgmArtist: track.artist || '',
+          bgmCover: track.cover || ''
+        })
+      });
+      setBgmName(track.title || track.name);
+      setBgmUrl(track.previewUrl || track.url);
+      setBgmArtist(track.artist || '');
+      setBgmCover(track.cover || '');
+      setUser(saved.user);
+      setMusicPickerOpen(false);
+      showToast(`🎵 Đã đặt "${track.title || track.name}" làm nhạc nền trang cá nhân!`);
+      setTimeout(() => {
+        if (audioRef.current) {
+          audioRef.current.src = track.previewUrl || track.url;
+          audioRef.current.load();
+          audioRef.current.play().then(() => setPlayingBgm(true)).catch(() => {});
+        }
+      }, 120);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
 
   const handleSearchMusic = async () => {
     const q = musicQuery.trim() || 'nhạc cổ trang trung quốc';
@@ -112,8 +198,14 @@ export default function ProfilePage() {
       audioRef.current.pause();
       setPlayingBgm(false);
     } else {
-      audioRef.current.play().catch(() => {});
-      setPlayingBgm(true);
+      if (audioRef.current.src !== currentTrackUrl) {
+        audioRef.current.src = currentTrackUrl;
+        audioRef.current.load();
+      }
+      audioRef.current
+        .play()
+        .then(() => setPlayingBgm(true))
+        .catch(() => showToast('Trình duyệt chặn phát tự động, bấm lại nút Phát nhạc nhé!', 'error'));
     }
   };
 
@@ -126,46 +218,65 @@ export default function ProfilePage() {
     <div className="max-w-[1120px] mx-auto space-y-4 pb-16">
       <audio ref={audioRef} src={currentTrackUrl} loop />
 
-      {/* ==================== TOP PROFILE BANNER CARD (EXACT IMAGE 8) ==================== */}
-      <div className="bg-[#16171d] border border-[#242630] rounded-2xl p-6 sm:p-8 relative flex flex-col sm:flex-row items-center sm:items-end gap-6">
-        <div className="relative">
+      {/* ==================== TOP PROFILE BANNER + COVER IMAGE ==================== */}
+      <div className="bg-[#16171d] border border-[#242630] rounded-2xl overflow-hidden relative">
+        {/* Cover Banner */}
+        <div className="relative h-44 sm:h-56 w-full bg-gradient-to-r from-[#13242b] via-[#1b1c29] to-[#271b24] overflow-hidden">
           <img
-            src={user.avatar || '/assets/skins/standing_default.jpg'}
-            alt={user.displayName}
-            onError={(e) => { e.currentTarget.src = '/assets/skins/standing_default.jpg'; }}
-            className="w-28 h-28 sm:w-32 sm:h-32 rounded-full object-cover bg-[#0f6b58] ring-4 ring-[#242731]"
+            src={user.coverImage || coverImage || '/assets/thuymac/son_phong_bg.jpg'}
+            alt="Ảnh bìa trang cá nhân"
+            className="w-full h-full object-cover opacity-85"
           />
-          {user.verified && (
-            <span
-              title="Tài khoản chính chủ Tích Xanh"
-              className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-sky-500 text-white flex items-center justify-center ring-4 ring-[#16171d] shadow-lg"
+          <div className="absolute inset-0 bg-gradient-to-t from-[#16171d] via-[#16171d]/25 to-transparent" />
+          <div className="absolute top-4 right-4 flex items-center gap-2">
+            <button
+              onClick={() => setCoverModal(true)}
+              className="px-3 py-2 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer transition"
             >
-              <BadgeCheck className="w-5 h-5" />
-            </span>
-          )}
+              <ImageIcon className="w-4 h-4 text-amber-300" /> Đổi Ảnh Bìa
+            </button>
+            <button
+              onClick={() => setEditModal(true)}
+              title="Chỉnh sửa trang cá nhân & Avatar"
+              className="p-2 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-gray-200 hover:text-white transition cursor-pointer"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="text-center sm:text-left pb-2 flex-1">
-          <h1 className="text-2xl sm:text-[26px] font-bold text-white flex items-center justify-center sm:justify-start gap-2">
-            <span>{user.displayName}</span>
+        <div className="px-6 sm:px-8 pb-6 -mt-14 relative z-10 flex flex-col sm:flex-row items-center sm:items-end gap-5">
+          <div className="relative">
+            <img
+              src={user.avatar || '/assets/skins/standing_default.jpg'}
+              alt={user.displayName}
+              onError={(e) => { e.currentTarget.src = '/assets/skins/standing_default.jpg'; }}
+              className="w-28 h-28 sm:w-32 sm:h-32 rounded-full object-cover bg-[#0f6b58] ring-4 ring-[#16171d] shadow-2xl"
+            />
             {user.verified && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold">
-                <BadgeCheck className="w-3.5 h-3.5" /> Tích Xanh
+              <span
+                title="Tài khoản chính chủ Tích Xanh"
+                className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-sky-500 text-white flex items-center justify-center ring-4 ring-[#16171d] shadow-lg"
+              >
+                <BadgeCheck className="w-5 h-5" />
               </span>
             )}
-          </h1>
-          <p className="text-sm font-semibold mt-1" style={{ color: user.realm?.color || '#9ca3af' }}>
-            {user.realm?.name || 'Phàm Nhân'}
-          </p>
-        </div>
+          </div>
 
-        <button
-          onClick={() => setEditModal(true)}
-          title="Chỉnh sửa trang cá nhân & Avatar"
-          className="absolute top-6 right-6 p-2.5 rounded-xl bg-[#22242d] hover:bg-[#2c2f3b] text-gray-300 hover:text-white transition cursor-pointer"
-        >
-          <Settings className="w-5 h-5" />
-        </button>
+          <div className="text-center sm:text-left pb-1 flex-1">
+            <h1 className="text-2xl sm:text-[26px] font-bold text-white flex items-center justify-center sm:justify-start gap-2">
+              <span>{user.displayName}</span>
+              {user.verified && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold">
+                  <BadgeCheck className="w-3.5 h-3.5" /> Tích Xanh
+                </span>
+              )}
+            </h1>
+            <p className="text-sm font-semibold mt-1" style={{ color: user.realm?.color || '#9ca3af' }}>
+              {user.realm?.name || 'Phàm Nhân'}
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* ==================== FOLLOWERS / FOLLOWING ROW (EXACT IMAGE 8) ==================== */}
@@ -234,39 +345,163 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Nhạc nền */}
+          {/* Nhạc nền + Chọn & Phát trực tiếp */}
           <div className="bg-[#16171d] border border-[#242630] rounded-2xl p-5 space-y-3">
-            <h3 className="text-base font-bold text-white">Nhạc nền</h3>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <button
-                  onClick={toggleBgm}
-                  className="w-9 h-9 rounded-full bg-[#23252f] flex items-center justify-center text-gray-300 hover:text-amber-400 shrink-0 cursor-pointer"
-                >
-                  {playingBgm ? <Volume2 className="w-4 h-4 text-amber-400" /> : <Music className="w-4 h-4" />}
-                </button>
-                <span className="text-xs text-gray-400 truncate">
-                  {user.bgmName || 'Chưa có nhạc nền'}
-                </span>
-              </div>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white flex items-center gap-1.5">
+                <Music className="w-4 h-4 text-purple-400" /> Nhạc nền
+              </h3>
               <button
-                onClick={() => setEditModal(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#252732] hover:bg-[#2f3240] text-xs font-semibold text-gray-200 flex items-center gap-1 shrink-0 cursor-pointer"
+                onClick={() => {
+                  setMusicPickerOpen((v) => !v);
+                  if (!musicPickerOpen && musicResults.length === 0) handleSearchMusic();
+                }}
+                className="px-3 py-1 rounded-lg bg-purple-600/25 hover:bg-purple-600/40 border border-purple-400/40 text-xs font-bold text-purple-200 flex items-center gap-1 cursor-pointer"
               >
-                <Edit3 className="w-3 h-3" /> Đặt
+                <Search className="w-3 h-3" /> {musicPickerOpen ? 'Đóng' : 'Chọn Nhạc'}
               </button>
             </div>
+
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#1e2029] border border-[#2a2d3a]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={user.bgmCover || bgmCover || '/assets/logo-temv.jpg'}
+                  alt="BGM"
+                  className={`w-10 h-10 rounded-full object-cover ring-2 ring-purple-400/50 shrink-0 ${playingBgm ? 'animate-spin [animation-duration:8s]' : ''}`}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white truncate">{currentTrackName}</div>
+                  <div className="text-[11px] text-gray-400 truncate">{user.bgmArtist || bgmArtist || 'Nhạc nền trang cá nhân'}</div>
+                </div>
+              </div>
+              <button
+                onClick={toggleBgm}
+                className="px-3 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow"
+              >
+                {playingBgm ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {playingBgm ? 'Tạm dừng' : 'Phát'}
+              </button>
+            </div>
+
+            {musicPickerOpen && (
+              <div className="space-y-2 pt-1">
+                <div className="flex gap-1.5">
+                  <input
+                    value={musicQuery}
+                    onChange={(e) => setMusicQuery(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSearchMusic()}
+                    placeholder="Tìm tên bài hát, ca sĩ (VD: Sơn Tùng, Cổ Trang)..."
+                    className="flex-1 px-3 py-2 rounded-xl bg-[#22242d] border border-[#303341] text-xs text-white focus:outline-none focus:border-purple-400"
+                  />
+                  <button
+                    onClick={handleSearchMusic}
+                    disabled={musicSearching}
+                    className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {musicSearching ? '...' : 'Tìm'}
+                  </button>
+                </div>
+                <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                  {musicResults.map((tr) => (
+                    <div
+                      key={tr.id || tr.previewUrl}
+                      className="p-2 rounded-xl bg-[#1e2029] hover:bg-[#262936] flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img src={tr.cover} alt="" className="w-8 h-8 rounded object-cover shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-bold text-white truncate">{tr.title}</div>
+                          <div className="text-[10px] text-gray-400 truncate">{tr.artist}</div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleSelectMusicTrack(tr)}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold shrink-0 cursor-pointer"
+                      >
+                        Đặt Nhạc
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Bằng hữu */}
-          <div className="bg-[#16171d] border border-[#242630] rounded-2xl p-5 space-y-2">
-            <h3 className="text-base font-bold text-white">Bằng hữu</h3>
-            <p className="text-xs text-gray-400">Chưa có bằng hữu hiển thị.</p>
+          {/* Bằng hữu (Danh sách bạn bè thật) */}
+          <div className="bg-[#16171d] border border-[#242630] rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-cyan-400" /> Bằng hữu ({friends.length})
+              </h3>
+              {friends.length > 0 && (
+                <button
+                  onClick={() => setActiveTab('friends')}
+                  className="text-xs font-semibold text-cyan-400 hover:underline cursor-pointer"
+                >
+                  Xem tất cả
+                </button>
+              )}
+            </div>
+            {friends.length === 0 ? (
+              <p className="text-xs text-gray-400">Chưa có bằng hữu nào. Hãy kết bạn ở Chat Thế Giới hoặc Phòng Chung!</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                {friends.slice(0, 6).map((f) => (
+                  <Link
+                    key={f.id}
+                    to={`/profile/${f.id}`}
+                    className="p-2 rounded-xl bg-[#1e2029] hover:bg-[#262936] flex items-center gap-2 transition"
+                  >
+                    <div className="relative shrink-0">
+                      <img src={f.avatar || '/assets/skins/standing_default.jpg'} alt={f.displayName} className="w-8 h-8 rounded-full object-cover" />
+                      {f.isOnline && <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#1e2029]" />}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white truncate">{f.displayName}</div>
+                      <div className="text-[10px] text-amber-300 truncate">{f.realmName || 'Tu Sĩ'}</div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
         {/* Right Column (8 cols) */}
         <div className="lg:col-span-8 space-y-4">
+          {/* Tab Bằng hữu full view */}
+          {activeTab === 'friends' ? (
+            <div className="bg-[#16171d] border border-[#242630] rounded-2xl p-5 space-y-4">
+              <h3 className="text-base font-bold text-white">Danh Sách Bằng Hữu ({friends.length})</h3>
+              {friends.length === 0 ? (
+                <p className="text-xs text-gray-400 py-6 text-center">Bạn chưa kết bạn với đạo hữu nào.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {friends.map((f) => (
+                    <div key={f.id} className="p-3 rounded-xl bg-[#1e2029] border border-[#2a2d3a] flex items-center justify-between gap-2">
+                      <Link to={`/profile/${f.id}`} className="flex items-center gap-3 min-w-0">
+                        <div className="relative shrink-0">
+                          <img src={f.avatar || '/assets/skins/standing_default.jpg'} alt={f.displayName} className="w-11 h-11 rounded-full object-cover" />
+                          {f.isOnline && <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-[#1e2029]" />}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-white truncate">{f.displayName}</div>
+                          <div className="text-xs text-amber-300 truncate">{f.realmName || 'Tu Sĩ'}</div>
+                        </div>
+                      </Link>
+                      <button
+                        onClick={() => window.dispatchEvent(new CustomEvent('temv:open-dm', { detail: f }))}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" /> Nhắn
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+          <>
           {/* Status Composer */}
           <form
             onSubmit={handleCreatePost}
@@ -326,8 +561,41 @@ export default function ProfilePage() {
               ))}
             </div>
           )}
+          </>
+          )}
         </div>
       </div>
+
+      {/* ==================== MODAL ĐỔI ẢNH BÌA ==================== */}
+      {coverModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setCoverModal(false)}>
+          <div className="w-full max-w-lg rounded-2xl bg-[#16171d] border border-[#2b2e3b] p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-amber-300" /> Chọn Ảnh Bìa Trang Cá Nhân
+              </h3>
+              <button onClick={() => setCoverModal(false)} className="text-gray-400 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+            <label className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer">
+              <Upload className="w-4 h-4" /> Tải Ảnh Bìa Từ Máy Tính / Điện Thoại
+              <input type="file" accept="image/*" onChange={handleUploadCover} className="hidden" />
+            </label>
+            <div className="text-xs font-bold text-gray-400">Hoặc chọn ảnh bìa Tiên Hiệp có sẵn:</div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {COVER_PRESETS.map((p) => (
+                <button
+                  key={p.url}
+                  onClick={() => handleSelectCoverPreset(p.url)}
+                  className="group relative h-24 rounded-xl overflow-hidden border border-[#303341] hover:border-amber-400 cursor-pointer"
+                >
+                  <img src={p.url} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition" />
+                  <span className="absolute inset-x-0 bottom-0 bg-black/65 py-1 text-[11px] font-bold text-white">{p.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ==================== EDIT PROFILE & AVATAR MODAL ==================== */}
       {editModal && (
