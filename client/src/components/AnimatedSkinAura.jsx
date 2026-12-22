@@ -180,15 +180,25 @@ export default function AnimatedSkinAura({
         </>
       )}
 
-      {/* ==================== 4. CỬU U HUYẾT MA TỔ: VÒNG LỬA ĐỎ XOAY RỰC CHÁY ==================== */}
+      {/* ==================== 4. CỬU U HUYẾT MA TỔ: VÒNG HUYẾT QUANG XOAY ==================== */}
       {aura === 'hellfire' && (
-        <motion.img
-          src="/assets/thuymac/fire_aura_ring.jpg"
-          alt=""
+        <motion.svg
+          viewBox="0 0 260 260"
           animate={{ rotate: [0, 360] }}
-          transition={{ duration: 12, repeat: Infinity, ease: 'linear' }}
-          className="absolute w-[310px] h-[310px] sm:w-[360px] sm:h-[360px] object-contain mix-blend-screen pointer-events-none opacity-95"
-        />
+          transition={{ duration: 16, repeat: Infinity, ease: 'linear' }}
+          className="absolute w-[285px] h-[285px] sm:w-[325px] sm:h-[325px] pointer-events-none"
+        >
+          <defs>
+            <radialGradient id="bloodGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="45%" stopColor="#dc2626" stopOpacity="0.24" />
+              <stop offset="85%" stopColor="#f97316" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#991b1b" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <circle cx="130" cy="130" r="118" fill="url(#bloodGlow)" />
+          <circle cx="130" cy="130" r="102" fill="none" stroke="#f97316" strokeWidth="2.5" strokeDasharray="12 6" />
+          <circle cx="130" cy="130" r="88" fill="none" stroke="#ef4444" strokeWidth="1.8" />
+        </motion.svg>
       )}
 
       {/* ==================== 5. HOÀNG KIM LONG ĐẾ: CON RỒNG VÀNG BAY LƯỢN XUNG QUANH ==================== */}
