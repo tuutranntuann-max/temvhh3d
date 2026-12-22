@@ -704,14 +704,6 @@ export default function Navbar() {
                   art: 'vip',
                   highlightAuthor: true,
                   match: (p) => p.startsWith('/shop')
-                },
-                {
-                  label: 'Tu Luyện',
-                  to: '/tu-luyen',
-                  icon: Zap,
-                  art: 'cultivation',
-                  highlight: true,
-                  match: (p) => p.startsWith('/tu-luyen')
                 }
               ].map((tab, idx) => {
                 if (tab.isGenreDropdown) {
@@ -866,13 +858,6 @@ export default function Navbar() {
                 icon: ShoppingBag,
                 art: 'vip',
                 match: (p) => p.startsWith('/shop')
-              },
-              {
-                label: 'Tu Luyện',
-                to: '/tu-luyen',
-                icon: Flame,
-                art: 'cultivation',
-                match: (p) => p.startsWith('/tu-luyen')
               }
             ].map((tab, idx) => {
               if (tab.isMovieGenre) {

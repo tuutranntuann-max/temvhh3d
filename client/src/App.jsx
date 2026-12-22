@@ -5,6 +5,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import Navbar from './components/Navbar';
 import TopMarqueeBanner from './components/TopMarqueeBanner';
 import AiSupportAssistant from './components/AiSupportAssistant';
+import FloatingTuLuyenOrb from './components/FloatingTuLuyenOrb';
 import SocialChatDock from './components/SocialChatDock';
 import AuthModal from './components/AuthModal';
 import HomePage from './pages/HomePage';
@@ -70,6 +71,7 @@ function AppShell() {
         <AnimatedRoutes />
       </main>
       <AuthModal />
+      <FloatingTuLuyenOrb />
       <AiSupportAssistant notify={notify} />
       {!isSharedRoom && <SocialChatDock />}
 
