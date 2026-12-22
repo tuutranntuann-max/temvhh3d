@@ -7,7 +7,7 @@ admin/dist/
 server/.env
 server/tunnel.log
 server/data/story-audio/*.mp3
-server/uploads/comic-*
+server/uploads/
 *.log
 .DS_Store
 Thumbs.db
