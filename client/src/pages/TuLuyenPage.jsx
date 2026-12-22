@@ -243,6 +243,18 @@ export default function TuLuyenPage() {
         fontFamily: "'Literata', 'Noto Serif', Georgia, serif"
       }}
     >
+      {/* Hidden SVG Wind-Flutter Filter for Flowing Hair & Robes across all tabs */}
+      <svg className="absolute w-0 h-0 pointer-events-none" aria-hidden="true">
+        <defs>
+          <filter id="temvHairWind" x="-15%" y="-15%" width="130%" height="130%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.018 0.045" numOctaves="2" seed="3" result="noise">
+              <animate attributeName="baseFrequency" values="0.015 0.04; 0.025 0.06; 0.015 0.04" dur="4.2s" repeatCount="indefinite" />
+            </feTurbulence>
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+      </svg>
+
       {/* Thunder Tribulation Overlay */}
       <AnimatePresence>
         {tribulationFx && (
@@ -569,11 +581,23 @@ export default function TuLuyenPage() {
                     </div>
                     <div className="relative my-3 w-64 h-72 flex items-center justify-center">
                       <div className="absolute bottom-3 w-40 h-7 rounded-full bg-[#1a4d4c]/22 blur-md" />
-                      <img
-                        src="/assets/thuymac/cultivator_stand.png"
-                        alt={user?.displayName || 'Tu Sĩ'}
-                        className="relative z-10 max-h-[275px] w-auto object-contain drop-shadow-[0_10px_18px_rgba(26,77,76,0.32)]"
-                      />
+                      <div className="relative z-10 h-[275px] flex items-center justify-center">
+                        <img
+                          src="/assets/thuymac/cultivator_stand.png"
+                          alt={user?.displayName || 'Tu Sĩ'}
+                          className="max-h-[275px] w-auto object-contain drop-shadow-[0_10px_18px_rgba(26,77,76,0.32)]"
+                        />
+                        <img
+                          src="/assets/thuymac/cultivator_stand.png"
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 m-auto max-h-[275px] w-auto object-contain pointer-events-none opacity-80"
+                          style={{
+                            filter: 'url(#temvHairWind)',
+                            clipPath: 'polygon(0% 0%, 100% 0%, 100% 34%, 64% 34%, 64% 12%, 36% 12%, 36% 34%, 0% 34%)'
+                          }}
+                        />
+                      </div>
                     </div>
                     <div className="w-full max-w-sm space-y-2.5">
                       <div className="text-center font-bold text-sm text-[#1f2e3a]">
@@ -761,82 +785,142 @@ export default function TuLuyenPage() {
               </div>
             )}
 
-            {/* ========== 4. TU LUYỆN (GOLDEN LOTUS MEDITATION STAGE) ========== */}
+            {/* ========== 4. TU LUYỆN (FULL-BLEED GOLDEN LOTUS + DRIFTING CLOUDS + FLOWING HAIR) ========== */}
             {activeView === 'tu_luyen' && (
-              <div className="relative flex-1 p-4 sm:p-6 pb-28 space-y-5">
-                {/* Sub-tabs */}
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { id: 'canh_gioi', label: 'Cảnh Giới Tu Vi' },
-                    { id: 'dao_lich', label: 'Lịch Sử Đạo Lịch' }
-                  ].map((st) => (
-                    <button
-                      key={st.id}
-                      onClick={() => setTuLuyenSubTab(st.id)}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        tuLuyenSubTab === st.id
-                          ? 'bg-[#1f3a52] text-[#faf7f0] shadow'
-                          : 'bg-[#faf7f0] text-[#4a637d] border border-[#cfc4ab]'
-                      }`}
-                    >
-                      {st.label}
-                    </button>
+              <div className="relative flex-1 min-h-[640px] overflow-hidden flex flex-col justify-between">
+                {/* FULL-BLEED PANORAMIC BACKGROUND */}
+                <img
+                  src={
+                    meditateBgMode === 'lotus'
+                      ? '/assets/thuymac/meditation_stage.jpg'
+                      : '/assets/thuymac/son_phong_bg.jpg'
+                  }
+                  alt="Hào Quang Sen"
+                  className="absolute inset-0 w-full h-full object-cover object-center"
+                />
+
+                {/* Drifting Ink-Wash Clouds (Mây Trôi Mượt) */}
+                <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                  <motion.div
+                    initial={{ x: '-35%' }}
+                    animate={{ x: '115%' }}
+                    transition={{ duration: 36, repeat: Infinity, ease: 'linear' }}
+                    className="absolute top-[10%] left-0 w-[440px] h-24 rounded-full bg-gradient-to-r from-transparent via-[#faf7f0]/65 to-transparent blur-2xl"
+                  />
+                  <motion.div
+                    initial={{ x: '110%' }}
+                    animate={{ x: '-40%' }}
+                    transition={{ duration: 48, repeat: Infinity, ease: 'linear' }}
+                    className="absolute top-[28%] left-0 w-[560px] h-28 rounded-full bg-gradient-to-r from-transparent via-[#f6f1e4]/55 to-transparent blur-3xl"
+                  />
+                  <motion.div
+                    initial={{ x: '-25%' }}
+                    animate={{ x: '120%' }}
+                    transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
+                    className="absolute top-[48%] left-0 w-[480px] h-24 rounded-full bg-gradient-to-r from-transparent via-[#fff8e7]/60 to-transparent blur-2xl"
+                  />
+                  {/* Golden Spirit Wind Petals / Dust */}
+                  {[0, 1, 2, 3, 4, 5].map((idx) => (
+                    <motion.span
+                      key={idx}
+                      initial={{ x: -30, y: 80 + idx * 55, opacity: 0 }}
+                      animate={{
+                        x: ['0vw', '85vw'],
+                        y: [80 + idx * 55, 50 + idx * 45, 95 + idx * 50],
+                        opacity: [0, 0.85, 0]
+                      }}
+                      transition={{
+                        duration: 9 + idx * 1.8,
+                        delay: idx * 1.3,
+                        repeat: Infinity,
+                        ease: 'easeInOut'
+                      }}
+                      className="absolute left-0 w-2 h-2 rounded-full bg-amber-200/90 shadow-[0_0_10px_#fde047]"
+                    />
                   ))}
                 </div>
 
-                {tuLuyenSubTab === 'canh_gioi' ? (
-                  <div className="rounded-3xl overflow-hidden border border-[#cfc4ab] bg-[#faf7f0] shadow-lg">
-                    {/* Panoramic Golden Lotus Stage */}
-                    <div className="relative h-64 sm:h-80 overflow-hidden flex items-center justify-center">
-                      <img
-                        src={
-                          meditateBgMode === 'lotus'
-                            ? '/assets/thuymac/meditation_stage.jpg'
-                            : '/assets/thuymac/son_phong_bg.jpg'
-                        }
-                        alt="Hào Quang Sen"
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                      <div className="absolute top-3 right-3 flex rounded-xl overflow-hidden border border-[#cfc4ab] bg-[#faf7f0]/90 text-xs font-bold shadow">
-                        <button
-                          onClick={() => setMeditateBgMode('lotus')}
-                          className={`px-3 py-1 cursor-pointer ${
-                            meditateBgMode === 'lotus' ? 'bg-[#1f3a52] text-[#faf7f0]' : 'text-[#4a637d]'
-                          }`}
-                        >
-                          Hào Quang Sen
-                        </button>
-                        <button
-                          onClick={() => setMeditateBgMode('cloud')}
-                          className={`px-3 py-1 cursor-pointer ${
-                            meditateBgMode === 'cloud' ? 'bg-[#1f3a52] text-[#faf7f0]' : 'text-[#4a637d]'
-                          }`}
-                        >
-                          Vân Mây
-                        </button>
-                      </div>
+                {/* Soft bottom mist fade so controls stay crystal-clear over full-bleed art */}
+                <div className="absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-[#f4f1ea]/92 via-[#f4f1ea]/60 to-transparent pointer-events-none" />
 
-                      {/* Clean Isolated Sitting Cultivator resting directly on the Golden Lotus Altar */}
-                      <div className="relative z-10 flex items-center justify-center translate-y-4">
+                {/* Top Controls Row */}
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 pt-4">
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'canh_gioi', label: 'Cảnh Giới Tu Vi' },
+                      { id: 'dao_lich', label: 'Lịch Sử Đạo Lịch' }
+                    ].map((st) => (
+                      <button
+                        key={st.id}
+                        onClick={() => setTuLuyenSubTab(st.id)}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer backdrop-blur-md ${
+                          tuLuyenSubTab === st.id
+                            ? 'bg-[#1f3a52]/95 text-[#faf7f0] shadow'
+                            : 'bg-[#faf7f0]/88 text-[#4a637d] border border-[#cfc4ab]'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {tuLuyenSubTab === 'canh_gioi' && (
+                    <div className="flex rounded-xl overflow-hidden border border-[#cfc4ab] bg-[#faf7f0]/90 backdrop-blur-md text-xs font-bold shadow">
+                      <button
+                        onClick={() => setMeditateBgMode('lotus')}
+                        className={`px-3 py-1.5 cursor-pointer ${
+                          meditateBgMode === 'lotus' ? 'bg-[#1f3a52] text-[#faf7f0]' : 'text-[#4a637d]'
+                        }`}
+                      >
+                        Hào Quang Sen
+                      </button>
+                      <button
+                        onClick={() => setMeditateBgMode('cloud')}
+                        className={`px-3 py-1.5 cursor-pointer ${
+                          meditateBgMode === 'cloud' ? 'bg-[#1f3a52] text-[#faf7f0]' : 'text-[#4a637d]'
+                        }`}
+                      >
+                        Vân Mây
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {tuLuyenSubTab === 'canh_gioi' ? (
+                  <>
+                    {/* Center: Clean Still Sitting Cultivator with Wind-Fluttering Hair */}
+                    <div className="relative z-10 flex-1 flex items-center justify-center py-6">
+                      <div className="relative flex items-center justify-center translate-y-2">
                         <img
                           src="/assets/thuymac/cultivator_sit.png"
                           alt="Tu Sĩ Ngồi Thiền"
-                          className="relative z-10 max-h-[205px] sm:max-h-[235px] w-auto object-contain drop-shadow-[0_10px_20px_rgba(36,48,60,0.45)]"
+                          className="relative z-10 max-h-[215px] sm:max-h-[260px] w-auto object-contain drop-shadow-[0_12px_22px_rgba(36,48,60,0.45)]"
+                        />
+                        {/* Flowing Hair & Outer Sleeve Wind-Flutter Layer (keeps face 100% still & sharp!) */}
+                        <img
+                          src="/assets/thuymac/cultivator_sit.png"
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 m-auto z-20 max-h-[215px] sm:max-h-[260px] w-auto object-contain pointer-events-none opacity-90"
+                          style={{
+                            filter: 'url(#temvHairWind)',
+                            clipPath: 'polygon(0% 0%, 100% 0%, 100% 58%, 68% 58%, 59% 18%, 41% 18%, 32% 58%, 0% 58%)'
+                          }}
                         />
                       </div>
                     </div>
 
-                    {/* Realm Bar + Central Circular Linh Lực Tụ Trận Orb */}
-                    <div className="p-6 text-center space-y-5 bg-gradient-to-b from-[#faf7f0] to-[#f1ede2]">
+                    {/* Bottom Realm Bar + Orbs over Full-Bleed Mist */}
+                    <div className="relative z-10 px-4 sm:px-6 pb-6 text-center space-y-4">
                       <div>
                         <h2
-                          className="text-3xl sm:text-4xl font-bold text-[#1f2e3a]"
+                          className="text-3xl sm:text-4xl font-bold text-[#1f2e3a] drop-shadow-[0_1px_4px_rgba(255,255,255,0.9)]"
                           style={{ fontFamily: "'Charm', cursive" }}
                         >
                           {currentRealm.name}
                         </h2>
-                        <div className="max-w-md mx-auto mt-3">
-                          <div className="h-4 rounded-full bg-[#e0d9c8] border border-[#c8bfaa] overflow-hidden relative">
+                        <div className="max-w-md mx-auto mt-2.5">
+                          <div className="h-4 rounded-full bg-[#e0d9c8]/95 border border-[#c8bfaa] overflow-hidden relative shadow-sm">
                             <div
                               className="h-full bg-gradient-to-r from-[#1a4d4c] via-[#2f8074] to-[#c4933b] transition-all duration-500"
                               style={{ width: `${expPct}%` }}
@@ -847,7 +931,7 @@ export default function TuLuyenPage() {
                             </span>
                           </div>
                           {nextRealm && (
-                            <p className="text-xs text-[#5e7180] mt-2">
+                            <p className="text-xs text-[#3b4e5a] font-medium mt-1.5">
                               Đột phá <strong>{nextRealm.name}</strong> cần {reqItems.linhThach || 0} Linh Thạch, {reqItems.danDuoc || 0} Đan Dược
                               {reqItems.doKiepPhu ? `, ${reqItems.doKiepPhu} Độ Kiếp Phù` : ''}.
                             </p>
@@ -855,12 +939,11 @@ export default function TuLuyenPage() {
                         </div>
                       </div>
 
-                      {/* Signature Center Orb + Side Action Buttons */}
-                      <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+                      <div className="flex flex-wrap items-center justify-center gap-4 pt-1">
                         <button
                           onClick={() => callGameApi('/api/game/use-pill')}
                           disabled={busy || danDuoc <= 0}
-                          className="px-4 py-2.5 rounded-xl bg-[#4a5d66] hover:bg-[#384850] disabled:opacity-45 text-[#faf7f0] text-xs font-bold shadow cursor-pointer"
+                          className="px-4 py-2.5 rounded-xl bg-[#4a5d66]/95 hover:bg-[#384850] disabled:opacity-45 text-[#faf7f0] text-xs font-bold shadow-md cursor-pointer"
                         >
                           Cắn Đan Dược ({danDuoc})
                         </button>
@@ -890,19 +973,19 @@ export default function TuLuyenPage() {
                         <button
                           onClick={handleBreakthrough}
                           disabled={busy || !canBreakthrough}
-                          className={`px-5 py-2.5 rounded-xl text-xs font-bold shadow transition cursor-pointer ${
+                          className={`px-5 py-2.5 rounded-xl text-xs font-bold shadow-md transition cursor-pointer ${
                             canBreakthrough
                               ? 'bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] animate-pulse'
-                              : 'bg-[#d5cfc0] text-[#78848c] cursor-not-allowed'
+                              : 'bg-[#d5cfc0]/95 text-[#78848c] cursor-not-allowed'
                           }`}
                         >
                           ⚡ Độ Kiếp Phi Thăng
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </>
                 ) : (
-                  <div className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-5 space-y-2.5 max-h-[460px] overflow-y-auto">
+                  <div className="relative z-10 m-4 sm:m-6 rounded-2xl bg-[#faf7f0]/95 backdrop-blur-md border border-[#cfc4ab] p-5 space-y-2.5 max-h-[460px] overflow-y-auto">
                     {(tm.logs || []).length === 0 ? (
                       <p className="text-xs text-[#687885] text-center py-8">Chưa có ghi chép tu luyện nào.</p>
                     ) : (
