@@ -4,6 +4,7 @@ import { ArrowLeft, Moon, Sun, Send, RotateCcw, Coins, Globe, Bot, Plus, Zap, Vo
 import { apiFetch } from '../api';
 import { getSkinAsset } from './AnimatedSkinAura';
 import AvatarWithFrame from './AvatarWithFrame';
+import { PrankHitOverlay, PrankPickerBar, RoomMicButton, PRANK_ITEMS } from './PrankThrowEffects';
 
 // ==================== 16 ROLES WITH SLICED TRANSPARENT MEDALLION ICONS ====================
 const ROLES = {
@@ -166,6 +167,31 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
   const [spinTargetDeg, setSpinTargetDeg] = useState(0);
   const [spinRevealed, setSpinRevealed] = useState(false);
   const [skyTransition, setSkyTransition] = useState(null); // { kind: 'night' | 'day', dayNum, id }
+  const [prankMap, setPrankMap] = useState({}); // { [playerId]: { id, itemId } }
+
+  const handleThrowWolfPrank = (itemId) => {
+    const targetId = selectedTarget || players.find((p) => !p.isMe && p.alive)?.id;
+    if (!targetId) return;
+    const targetPlayer = players.find((p) => p.id === targetId);
+    const item = PRANK_ITEMS.find((p) => p.id === itemId) || PRANK_ITEMS[0];
+    const prank = { id: Date.now() + Math.random(), itemId };
+    setPrankMap((prev) => ({ ...prev, [targetId]: prank }));
+    addLog(`${item.icon} ${me?.name || 'Bạn'} đã ${item.name} vào mặt #${targetPlayer?.seat || '?'} ${targetPlayer?.name || 'đối thủ'}!`, 'me_chat', 'day');
+    setTimeout(() => {
+      setPrankMap((prev) => {
+        if (prev[targetId]?.id !== prank.id) return prev;
+        const next = { ...prev };
+        delete next[targetId];
+        return next;
+      });
+    }, 1600);
+    if (activeRoom?.id) {
+      apiFetch(`/api/game/rooms/${activeRoom.id}/prank`, {
+        method: 'POST',
+        body: JSON.stringify({ targetId, itemId })
+      }).catch(() => {});
+    }
+  };
 
   // Trigger dramatic sweeping Moon (Night) or Sun (Day) sky animation on phase change
   useEffect(() => {
@@ -1074,6 +1100,11 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
               </span>
             </div>
             <div className="flex items-center gap-1">
+              <RoomMicButton
+                disabled={(isNight && ROLES[me?.role]?.team !== 'wolf') || !me?.alive}
+                label="Mic"
+                dark={isNight}
+              />
               <button
                 onClick={toggleVoiceNarrator}
                 className={`px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer ${isNight ? 'bg-slate-800 hover:bg-slate-700 text-white' : 'bg-white hover:bg-amber-50 text-slate-800 border border-[#d8ccb2]'}`}
@@ -1250,11 +1281,25 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                     <span className="absolute inset-0 flex items-center justify-center text-3xl bg-black/35 z-20">💀</span>
                   )}
 
-                  {/* Animated Claw / Shield / Poison / Lightning VFX */}
+                  {/* Animated Claw / Shield / Poison / Lightning VFX + Thrown Prank Hit! */}
                   <PlayerTileVfx fx={tileVfxMap[p.id]} />
+                  <PrankHitOverlay prank={prankMap[p.id]} />
                 </button>
               );
             })}
+          </div>
+
+          {/* Prank Throw Bar for Ma Sói (Select any tile and throw eggs/tomatoes/slippers/haha!) */}
+          <div className="mt-2.5">
+            <PrankPickerBar
+              onThrow={handleThrowWolfPrank}
+              targetLabel={
+                selectedTarget
+                  ? `#${players.find((p) => p.id === selectedTarget)?.seat} ${players.find((p) => p.id === selectedTarget)?.name}`
+                  : 'Người Chơi Đang Chọn'
+              }
+              dark={isNight}
+            />
           </div>
 
           {/* Bottom Action Bar */}

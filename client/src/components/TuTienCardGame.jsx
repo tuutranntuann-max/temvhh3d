@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti';
 import { ArrowLeft, Coins, RotateCcw, Globe, Bot, Users, Plus, Zap, Clock, Send } from 'lucide-react';
 import { apiFetch } from '../api';
 import AvatarWithFrame from './AvatarWithFrame';
+import { PrankHitOverlay, PrankPickerBar, RoomMicButton, PRANK_ITEMS } from './PrankThrowEffects';
 
 // ==================== 52-CARD XIANXIA DECK ENGINE ====================
 const SUITS = [
@@ -330,6 +331,53 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
   const [tableShake, setTableShake] = useState(false);
   const [comboSplash, setComboSplash] = useState(null); // { label, color }
   const [shufflingStage, setShufflingStage] = useState(null); // null | 'riffle' | 'dealing'
+  const [opponentPrank, setOpponentPrank] = useState(null);
+  const [tableMessages, setTableMessages] = useState([
+    { id: 'w1', sender: 'Hệ Thống', text: 'Chào mừng vào bàn! Bạn có thể bật Mic, nhắn tin hoặc ném trứng/cà chua trêu đối thủ!' }
+  ]);
+  const [tableChatInput, setTableChatInput] = useState('');
+
+  const handleThrowCardPrank = (itemId) => {
+    const item = PRANK_ITEMS.find((p) => p.id === itemId) || PRANK_ITEMS[0];
+    const prank = { id: Date.now() + Math.random(), itemId };
+    setOpponentPrank(prank);
+    setTableMessages((prev) => [
+      ...prev.slice(-30),
+      { id: prank.id, sender: user?.displayName || 'Bạn', text: `${item.icon} đã ${item.name} vào mặt ${opponentPlayer.displayName}!` }
+    ]);
+    setTimeout(() => setOpponentPrank((cur) => (cur?.id === prank.id ? null : cur)), 1600);
+    if (activeRoom?.id) {
+      apiFetch(`/api/game/rooms/${activeRoom.id}/prank`, {
+        method: 'POST',
+        body: JSON.stringify({ targetId: opponentPlayer.id || 'opponent', itemId })
+      }).catch(() => {});
+    }
+  };
+
+  const handleSendTableChat = async (e) => {
+    e.preventDefault();
+    const txt = tableChatInput.trim();
+    if (!txt) return;
+    setTableChatInput('');
+    setTableMessages((prev) => [...prev.slice(-30), { id: Date.now(), sender: user?.displayName || 'Bạn', text: txt }]);
+    if (activeRoom?.id) {
+      const res = await apiFetch(`/api/game/rooms/${activeRoom.id}/chat`, { method: 'POST', body: JSON.stringify({ text: txt }) }).catch(() => null);
+      if (res?.room) setActiveRoom(res.room);
+    } else {
+      const replies = [
+        'Bài đạo hữu đẹp thế, cẩn thận ta chặt Heo đấy!',
+        'Haha đánh nhanh đi nào, sắp hết giờ rồi!',
+        'Đừng ném cà chua nữa, để ta tập trung xuất chiêu!',
+        'Ván này Linh Thạch chắc chắn về tay ta!'
+      ];
+      setTimeout(() => {
+        setTableMessages((prev) => [
+          ...prev.slice(-30),
+          { id: Date.now() + 1, sender: opponentPlayer.displayName, text: replies[Math.floor(Math.random() * replies.length)] }
+        ]);
+      }, 900);
+    }
+  };
 
   const triggerCardPlayFx = (from, comboLabel = '', heavy = false) => {
     setLastPlayFrom(from);
@@ -936,7 +984,8 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <RoomMicButton label="Mic Bàn Bài" dark={false} />
           {phase === 'playing' && (
             <span className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1 ${turnSecondsLeft <= 5 ? 'bg-rose-600 text-white animate-pulse' : 'bg-amber-500 text-[#1f2e3a]'}`}>
               <Clock className="w-3.5 h-3.5" /> {turnSecondsLeft}s
@@ -989,9 +1038,12 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
             />
           </div>
         )}
-        {/* Opponent Seat: Avatar + Frame + Hidden Card Fan NEXT to Avatar (opponents cannot see faces!) */}
+        {/* Opponent Seat: Avatar + Frame + Hidden Card Fan NEXT to Avatar + Prank Hit Overlay! */}
         <div className="flex flex-wrap items-center justify-center gap-3 bg-black/25 rounded-2xl px-4 py-3 border border-white/10">
-          <AvatarWithFrame src={opponentPlayer.avatar} alt={opponentPlayer.displayName} frameId={opponentPlayer.equippedFrame} size={52} />
+          <div className="relative">
+            <AvatarWithFrame src={opponentPlayer.avatar} alt={opponentPlayer.displayName} frameId={opponentPlayer.equippedFrame} size={56} />
+            <PrankHitOverlay prank={opponentPrank} />
+          </div>
           <div>
             <div className="text-xs font-bold text-[#f4e4bc]">{opponentPlayer.displayName}</div>
             <div className="text-[10px] text-white/70">
@@ -1231,6 +1283,37 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
                 )}
               </>
             )}
+          </div>
+        </div>
+
+        {/* Prank Throw Bar + Live Table Chat Box */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-white/15">
+          <div className="lg:col-span-7 flex items-center">
+            <PrankPickerBar
+              onThrow={handleThrowCardPrank}
+              targetLabel={opponentPlayer.displayName}
+              dark={true}
+            />
+          </div>
+          <div className="lg:col-span-5 rounded-2xl bg-black/35 border border-white/15 p-2.5 flex flex-col gap-1.5">
+            <div className="max-h-24 overflow-y-auto space-y-1 text-[11px] pr-1">
+              {(activeRoom?.messages?.length ? activeRoom.messages : tableMessages).slice(-8).map((m) => (
+                <div key={m.id} className="leading-snug">
+                  <strong className="text-amber-300">{m.sender}:</strong> <span className="text-white/90">{m.text}</span>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={handleSendTableChat} className="flex gap-1.5">
+              <input
+                value={tableChatInput}
+                onChange={(e) => setTableChatInput(e.target.value)}
+                placeholder="Chat trêu đối thủ ngay trên bàn..."
+                className="flex-1 px-2.5 py-1.5 rounded-xl bg-black/45 border border-white/20 text-xs text-white placeholder-white/50 outline-none"
+              />
+              <button type="submit" className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#1f2e3a] font-bold cursor-pointer">
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
           </div>
         </div>
       </motion.div>

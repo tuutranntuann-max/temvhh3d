@@ -4555,6 +4555,22 @@ app.post('/api/game/rooms/:roomId/chat', requireAuth, (req, res) => {
   res.json({ room });
 });
 
+app.post('/api/game/rooms/:roomId/prank', requireAuth, (req, res) => {
+  const room = onlineGameRooms.get(req.params.roomId);
+  if (!room) return res.status(404).json({ error: 'Phòng không tồn tại.' });
+  const { targetId, itemId } = req.body || {};
+  room.lastPrank = {
+    id: `prk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    fromId: req.user.id,
+    fromName: req.user.displayName,
+    targetId: String(targetId || ''),
+    itemId: String(itemId || 'egg'),
+    at: Date.now()
+  };
+  room.updatedAt = Date.now();
+  res.json({ room, prank: room.lastPrank });
+});
+
 app.post('/api/game/rooms/:roomId/start', requireAuth, (req, res) => {
   const room = onlineGameRooms.get(req.params.roomId);
   if (!room) return res.status(404).json({ error: 'Phòng không tồn tại.' });
