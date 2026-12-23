@@ -26,6 +26,19 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   });
 
   const activeSect = getSectSkillSet(user?.thuyMac?.sectId || 'lac_van_tong');
+  const equippedSkillIds = Array.isArray(user?.thuyMac?.equippedSkills) ? user.thuyMac.equippedSkills : [];
+  const learnedMoves = Object.values(SECT_SKILL_SETS).flatMap((skillSet) =>
+    skillSet.moves.map((move) => ({ ...move, sectName: skillSet.sectName }))
+  );
+  const equippedMoves = equippedSkillIds
+    .map((skillId) => learnedMoves.find((move) => move.id === skillId))
+    .filter(Boolean);
+  const activeMoves = [
+    ...equippedMoves,
+    ...activeSect.moves
+      .filter((move) => !equippedSkillIds.includes(move.id))
+      .map((move) => ({ ...move, sectName: activeSect.sectName }))
+  ].slice(0, 4);
 
   const combatPower = Math.max(140, Number(user?.combatPower) || 160);
   const canCot = user?.thuyMac?.stats?.canCot || 12;
@@ -626,11 +639,12 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
 
     const dmg = move.mult ? Math.round(combatPower * move.mult * (0.92 + Math.random() * 0.18)) : 0;
     const bossStunned = Boolean(move.stunChance && Math.random() < move.stunChance);
-    setBattleText(`✨ 【${activeSect.sectName}】 tung chiêu 【${move.name}】!`);
+    const moveSectName = move.sectName || activeSect.sectName;
+    setBattleText(`✨ 【${moveSectName}】 tung chiêu 【${move.name}】!`);
 
     // Cinematic Ultimate Cut-In Banner for Tuyệt Kỹ Trấn Tông!
     if (move.mpCost >= 38) {
-      setUltimateBanner({ name: move.name, sect: activeSect.sectName, color: move.color });
+      setUltimateBanner({ name: move.name, sect: moveSectName, color: move.color });
       setTimeout(() => setUltimateBanner(null), 950);
     }
 
@@ -1013,7 +1027,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         </div>
 
         <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {activeSect.moves.map((mv) => {
+          {activeMoves.map((mv) => {
             const noMp = mv.mpCost > playerMp;
             const cdLeft = moveCooldowns[mv.id] || 0;
             const onCd = cdLeft > 0;

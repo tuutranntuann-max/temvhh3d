@@ -53,6 +53,33 @@ export function AppProvider({ children }) {
     }
   }, []);
 
+  const backupProfileLocally = useCallback((u) => {
+    if (!u?.id) return;
+    try {
+      const payload = {
+        displayName: u.displayName,
+        avatar: u.avatar,
+        coverImage: u.coverImage || '',
+        bgmName: u.bgmName || '',
+        bgmUrl: u.bgmUrl || '',
+        bgmArtist: u.bgmArtist || '',
+        bgmCover: u.bgmCover || '',
+        bio: u.bio || '',
+        sectName: u.sectName || '',
+        titleBanner: u.titleBanner || ''
+      };
+      localStorage.setItem(`temv_profile_v1_${u.id}`, JSON.stringify(payload));
+    } catch (err) {
+      console.warn('Could not save the local profile backup:', err);
+    }
+  }, []);
+
+  const setUserWithBackup = useCallback((next) => setUser(next), []);
+
+  useEffect(() => {
+    if (user?.id) backupProfileLocally(user);
+  }, [user, backupProfileLocally]);
+
   const fetchMe = useCallback(async () => {
     const token = localStorage.getItem('tg_token');
     if (!token) {
@@ -61,7 +88,49 @@ export function AppProvider({ children }) {
     }
     try {
       const res = await apiFetch('/api/auth/me');
-      setUser(res.user);
+      let loadedUser = res.user;
+      // Auto-restore saved Avatar / Cover / Music if Render restarted & reset database.json!
+      if (loadedUser?.id) {
+        try {
+          const raw = localStorage.getItem(`temv_profile_v1_${loadedUser.id}`);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            const profileFields = [
+              'displayName',
+              'avatar',
+              'coverImage',
+              'bgmName',
+              'bgmUrl',
+              'bgmArtist',
+              'bgmCover',
+              'bio',
+              'sectName',
+              'titleBanner'
+            ];
+            const savedFields = Object.fromEntries(
+              profileFields
+                .filter((field) => Object.prototype.hasOwnProperty.call(saved, field))
+                .map((field) => [field, saved[field]])
+            );
+            const needRestore = Object.entries(savedFields).some(([field, value]) => value !== loadedUser[field]);
+            if (needRestore) {
+              try {
+                const syncRes = await apiFetch('/api/auth/profile', {
+                  method: 'PUT',
+                  body: JSON.stringify(savedFields)
+                });
+                if (syncRes?.user) loadedUser = syncRes.user;
+              } catch (err) {
+                console.warn('Could not sync the local profile backup to the server:', err);
+                loadedUser = { ...loadedUser, ...savedFields };
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('Could not read the local profile backup:', err);
+        }
+      }
+      setUser(loadedUser);
     } catch {
       localStorage.removeItem('tg_token');
       setUser(null);
@@ -124,7 +193,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         user,
-        setUser,
+        setUser: setUserWithBackup,
         loadingAuth,
         stories,
         movies,

@@ -45,14 +45,20 @@ const TABLE_SKIN_MAP = {
   table_jade: { name: 'Bàn Ngọc Bích Cổ Điển', bg: 'from-[#0f3d3e] via-[#134e4a] to-[#0a292a]', border: '#6d4c2f' },
   table_ink_mountain: { name: 'Bàn Thủy Mặc Sơn Hà', bg: 'from-[#1e293b] via-[#334155] to-[#0f172a]', border: '#94a3b8' },
   table_golden_dragon: { name: 'Bàn Hoàng Kim Long Đế', bg: 'from-[#451a03] via-[#78350f] to-[#270e02]', border: '#f59e0b' },
-  table_blood_moon: { name: 'Bàn Ma Vực Huyết Nguyệt', bg: 'from-[#3b0712] via-[#580a1c] to-[#1a0308]', border: '#e11d48' }
+  table_blood_moon: { name: 'Bàn Ma Vực Huyết Nguyệt', bg: 'from-[#3b0712] via-[#580a1c] to-[#1a0308]', border: '#e11d48' },
+  table_mecha: { name: 'Bàn Cơ Giáp Lõi Năng Lượng', image: '/assets/thuymac/tables/table_mecha.jpg', fx: 'mecha_core', bg: 'from-[#0f172a] via-[#1e293b] to-[#020617]', border: '#38bdf8' },
+  table_tiger_ink: { name: 'Bàn Họa Khắc Sư Hổ (Mực Bay)', image: '/assets/thuymac/tables/table_tiger_ink.jpg', fx: 'ink_storm', bg: 'from-[#1c1917] via-[#292524] to-[#0c0a09]', border: '#d97706' }
 };
 
 const CARD_BACK_MAP = {
-  card_seal: { bg: 'from-[#133838] via-[#1a4d4c] to-[#0d2224]', border: '#c4933b', emblem: '仙' },
-  card_black_dragon: { bg: 'from-[#0f172a] via-[#1e293b] to-[#020617]', border: '#f59e0b', emblem: '龍' },
-  card_phoenix_flame: { bg: 'from-[#7f1d1d] via-[#b91c1c] to-[#450a0a]', border: '#fde047', emblem: '鳳' },
-  card_cosmos_star: { bg: 'from-[#1e1b4b] via-[#4c1d95] to-[#0f172a]', border: '#e879f9', emblem: '星' }
+  card_seal: { bg: 'from-[#133838] via-[#1a4d4c] to-[#0d2224]', border: '#c4933b', emblem: '仙', glow: 'rgba(196,147,59,0.4)' },
+  card_black_dragon: { bg: 'from-[#0f172a] via-[#1e293b] to-[#020617]', border: '#f59e0b', emblem: '龍', glow: 'rgba(245,158,11,0.75)' },
+  card_phoenix_flame: { bg: 'from-[#7f1d1d] via-[#b91c1c] to-[#450a0a]', border: '#fde047', emblem: '鳳', glow: 'rgba(239,68,68,0.85)' },
+  card_cosmos_star: { bg: 'from-[#1e1b4b] via-[#4c1d95] to-[#0f172a]', border: '#e879f9', emblem: '星', glow: 'rgba(232,121,249,0.85)' },
+  card_toxic_lotus: { bg: 'from-[#14532d] via-[#581c87] to-[#052e16]', border: '#4ade80', emblem: '毒', glow: 'rgba(74,222,128,0.8)' },
+  card_thunder_emperor: { bg: 'from-[#1e1b4b] via-[#312e81] to-[#020617]', border: '#38bdf8', emblem: '雷', glow: 'rgba(56,189,248,0.9)' },
+  card_frost_jade: { bg: 'from-[#0c4a6e] via-[#0891b2] to-[#082f49]', border: '#bae6fd', emblem: '冰', glow: 'rgba(186,230,253,0.85)' },
+  card_mecha_cyber: { bg: 'from-[#18181b] via-[#27272a] to-[#09090b]', border: '#06b6d4', emblem: '⚡', glow: 'rgba(6,182,212,0.9)' }
 };
 
 const STAKES = [10, 50, 100, 500, 1000];
@@ -231,10 +237,15 @@ function XianxiaCard({ card, selected, hidden, small, onClick, highlight, cardSk
         animate={{ opacity: 1, scale: 1, rotateY: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 24, delay: Math.min(0.4, dealIndex * 0.03) }}
         className={`${small ? 'w-10 h-16' : 'w-14 h-22 sm:w-16 sm:h-26'} rounded-xl border-2 bg-gradient-to-br ${backSkin.bg} shadow-md flex items-center justify-center relative overflow-hidden select-none shrink-0`}
-        style={{ borderColor: backSkin.border }}
+        style={{ borderColor: backSkin.border, boxShadow: `0 0 12px ${backSkin.glow || 'rgba(0,0,0,0.4)'}` }}
       >
-        <div className="absolute inset-1 rounded-lg border opacity-50 pointer-events-none" style={{ borderColor: backSkin.border }} />
-        <span className="text-[#f4e4bc] text-base sm:text-lg font-bold opacity-90" style={{ fontFamily: "'Charm', cursive" }}>
+        <div className="absolute inset-1 rounded-lg border opacity-55 pointer-events-none" style={{ borderColor: backSkin.border }} />
+        <motion.div
+          animate={{ x: ['-120%', '160%'] }}
+          transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut', repeatDelay: 1.5 }}
+          className="absolute inset-y-0 w-6 bg-gradient-to-r from-transparent via-white/25 to-transparent -skew-x-12 pointer-events-none"
+        />
+        <span className="relative z-10 text-[#f4e4bc] text-base sm:text-lg font-bold opacity-95 drop-shadow" style={{ fontFamily: "'Charm', cursive" }}>
           {backSkin.emblem}
         </span>
       </motion.div>
@@ -1003,13 +1014,46 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
         </div>
       </div>
 
-      {/* Host's Equipped Table Skin with Impact Shake + Shockwave + Combo Cut-In */}
+      {/* Host's Equipped Table Skin with Custom Image + Animated Mecha Core / Flying Ink Splatters */}
       <motion.div
         animate={tableShake ? { x: [0, -8, 8, -5, 5, 0], y: [0, 4, -4, 2, 0] } : { x: 0, y: 0 }}
         transition={{ duration: 0.34 }}
         className={`rounded-3xl border-4 bg-gradient-to-b ${tableSkin.bg} p-4 sm:p-6 shadow-2xl text-[#faf7f0] space-y-5 relative overflow-hidden`}
         style={{ borderColor: tableSkin.border }}
       >
+        {tableSkin.image && (
+          <img
+            src={tableSkin.image}
+            alt={tableSkin.name}
+            className="absolute inset-0 w-full h-full object-cover opacity-55 pointer-events-none"
+          />
+        )}
+        {/* Mecha Table Rotating Core Energy VFX */}
+        {tableSkin.fx === 'mecha_core' && (
+          <motion.div
+            animate={{ rotate: 360, scale: [0.92, 1.08, 0.92] }}
+            transition={{ rotate: { duration: 16, repeat: Infinity, ease: 'linear' }, scale: { duration: 2.8, repeat: Infinity, ease: 'easeInOut' } }}
+            className="absolute inset-0 m-auto w-72 h-72 rounded-full border-2 border-dashed border-cyan-400/50 shadow-[0_0_65px_rgba(56,189,248,0.45)] pointer-events-none"
+          />
+        )}
+        {/* Ink Tiger Table Flying Black Ink Strokes VFX */}
+        {tableSkin.fx === 'ink_storm' && (
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <motion.div
+                key={i}
+                animate={{
+                  x: ['-15%', '115%'],
+                  y: [20 + i * 55, -20 + i * 48, 30 + i * 52],
+                  rotate: [0, 180, 360],
+                  opacity: [0, 0.75, 0]
+                }}
+                transition={{ duration: 5 + i * 0.9, repeat: Infinity, delay: i * 0.7, ease: 'linear' }}
+                className="absolute w-14 h-4 rounded-full bg-gradient-to-r from-black via-slate-900 to-amber-500/60 blur-[1px]"
+              />
+            ))}
+          </div>
+        )}
         {/* Dramatic Combo Cut-In Banner */}
         <AnimatePresence>
           {comboSplash && (

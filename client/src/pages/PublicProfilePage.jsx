@@ -278,7 +278,13 @@ export default function PublicProfilePage() {
         <div className="md:col-span-5 bg-[#16171d] border border-[#242630] rounded-2xl p-5 grid grid-cols-3 gap-2 text-center">
           <div>
             <p className="text-[10px] uppercase text-slate-400 font-bold">Theo dõi</p>
-            <p className="text-lg font-black text-white mt-0.5">{profile.followers || 0}</p>
+            <p className="text-lg font-black text-white mt-0.5">
+              {(profile.followers || 0) >= 1000000
+                ? `${((profile.followers || 0) / 1000000).toFixed((profile.followers || 0) % 1000000 === 0 ? 0 : 1)}M`
+                : (profile.followers || 0) >= 1000
+                ? `${((profile.followers || 0) / 1000).toFixed(1)}K`
+                : profile.followers || 0}
+            </p>
           </div>
           <div>
             <p className="text-[10px] uppercase text-slate-400 font-bold">Đang theo</p>

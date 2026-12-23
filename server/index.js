@@ -712,6 +712,10 @@ function sanitizeUser(user) {
   const allFrameIds = GAME_AVATAR_FRAMES.map((f) => f.id);
   const allTableIds = GAME_TABLE_SKINS.map((t) => t.id);
   const allCardIds = GAME_CARD_SKINS.map((c) => c.id);
+  const allWingIds = GAME_WINGS.map((w) => w.id);
+  const allTailIds = GAME_TAILS.map((t) => t.id);
+  const allWeaponIds = GAME_WEAPONS.map((w) => w.id);
+  const allPetIds = GAME_PETS.map((p) => p.id);
 
   return {
     ...rest,
@@ -725,6 +729,14 @@ function sanitizeUser(user) {
     equippedTableSkin: user.equippedTableSkin || 'table_jade',
     ownedCardSkins: isAdmin ? allCardIds : Array.isArray(user.ownedCardSkins) ? user.ownedCardSkins : ['card_seal'],
     equippedCardSkin: user.equippedCardSkin || 'card_seal',
+    ownedWings: isAdmin ? allWingIds : Array.isArray(user.ownedWings) ? user.ownedWings : [],
+    equippedWings: user.equippedWings || null,
+    ownedTails: isAdmin ? allTailIds : Array.isArray(user.ownedTails) ? user.ownedTails : [],
+    equippedTail: user.equippedTail || null,
+    ownedWeapons: isAdmin ? allWeaponIds : Array.isArray(user.ownedWeapons) ? user.ownedWeapons : [],
+    equippedWeapon: user.equippedWeapon || null,
+    ownedPets: isAdmin ? allPetIds : Array.isArray(user.ownedPets) ? user.ownedPets : [],
+    equippedPet: user.equippedPet || null,
     verified: Boolean(user.verified || isAdmin),
     isOnline,
     lastActiveAt: lastSeenMs ? new Date(lastSeenMs).toISOString() : user.createdAt || null,
@@ -3246,14 +3258,49 @@ const GAME_TABLE_SKINS = [
   { id: 'table_jade', name: 'Bàn Ngọc Bích Cổ Điển', rarity: 'Mặc Định', priceLinhThach: 0, bgClass: 'from-[#0f3d3e] via-[#134e4a] to-[#0a292a]', borderColor: '#6d4c2f', accent: '#c4933b', desc: 'Mặt bàn ngọc bích cổ phong chuẩn Tiên Giới.' },
   { id: 'table_ink_mountain', name: 'Bàn Thủy Mặc Sơn Hà', rarity: 'Tiên Phẩm', priceLinhThach: 500, bgClass: 'from-[#1e293b] via-[#334155] to-[#0f172a]', borderColor: '#94a3b8', accent: '#f8fafc', desc: 'Phong cách cổ họa thủy mặc trang nhã thanh tao.' },
   { id: 'table_golden_dragon', name: 'Bàn Hoàng Kim Long Đế', rarity: 'Chí Tôn', priceLinhThach: 1200, bgClass: 'from-[#451a03] via-[#78350f] to-[#270e02]', borderColor: '#f59e0b', accent: '#fde047', desc: 'Long án hoàng kim tỏa đế khí uy nghiêm cho chủ phòng.' },
-  { id: 'table_blood_moon', name: 'Bàn Ma Vực Huyết Nguyệt', rarity: 'Siêu Thoát', priceLinhThach: 1800, bgClass: 'from-[#3b0712] via-[#580a1c] to-[#1a0308]', borderColor: '#e11d48', accent: '#fda4af', desc: 'Đấu trường huyết nguyệt rực cháy ma khí Độ Thế Ma Vực.' }
+  { id: 'table_blood_moon', name: 'Bàn Ma Vực Huyết Nguyệt', rarity: 'Siêu Thoát', priceLinhThach: 1800, bgClass: 'from-[#3b0712] via-[#580a1c] to-[#1a0308]', borderColor: '#e11d48', accent: '#fda4af', desc: 'Đấu trường huyết nguyệt rực cháy ma khí Độ Thế Ma Vực.' },
+  { id: 'table_mecha', name: 'Bàn Cơ Giáp Lõi Năng Lượng', rarity: 'Thần Thoại', priceLinhThach: 1600, image: '/assets/thuymac/tables/table_mecha.jpg', fx: 'mecha_core', bgClass: 'from-[#0f172a] via-[#1e293b] to-[#020617]', borderColor: '#38bdf8', accent: '#38bdf8', desc: 'Bàn đấu cơ giáp khoa học viễn tưởng với lõi năng lượng xanh cam xoay rực sáng!' },
+  { id: 'table_tiger_ink', name: 'Bàn Họa Khắc Sư Hổ (Mực Bay)', rarity: 'Siêu Thoát', priceLinhThach: 2200, image: '/assets/thuymac/tables/table_tiger_ink.jpg', fx: 'ink_storm', bgClass: 'from-[#1c1917] via-[#292524] to-[#0c0a09]', borderColor: '#d97706', accent: '#fde047', desc: 'Bàn khắc họa Sư Hổ thủy mặc kèm hiệu ứng nét mực đen tung bay huyền ảo!' }
 ];
 
 const GAME_CARD_SKINS = [
-  { id: 'card_seal', name: 'Lưng Bài Tiên Ấn', rarity: 'Mặc Định', priceLinhThach: 0, bg: 'from-[#133838] via-[#1a4d4c] to-[#0d2224]', border: '#c4933b', emblem: '仙', desc: 'Lưng bài ngọc bích khắc ấn Tiên cổ điển.' },
-  { id: 'card_black_dragon', name: 'Lưng Bài Hắc Long Họa Cổ', rarity: 'Tiên Phẩm', priceLinhThach: 400, bg: 'from-[#0f172a] via-[#1e293b] to-[#020617]', border: '#f59e0b', emblem: '龍', desc: 'Mực đen huyền bí khắc ấn Hắc Long Kim Quang.' },
-  { id: 'card_phoenix_flame', name: 'Lưng Bài Chu Tước Phượng Hoàng', rarity: 'Chí Tôn', priceLinhThach: 900, bg: 'from-[#7f1d1d] via-[#b91c1c] to-[#450a0a]', border: '#fde047', emblem: '鳳', desc: 'Hỏa diễm Chu Tước rực đỏ viền vàng ròng.' },
-  { id: 'card_cosmos_star', name: 'Lưng Bài Tinh Hà Cổ Thần', rarity: 'Siêu Thoát', priceLinhThach: 1500, bg: 'from-[#1e1b4b] via-[#4c1d95] to-[#0f172a]', border: '#e879f9', emblem: '星', desc: 'Tinh vân vũ trụ lấp lánh ánh tím huyền ảo.' }
+  { id: 'card_seal', name: 'Lưng Bài Tiên Ấn', rarity: 'Mặc Định', priceLinhThach: 0, bg: 'from-[#133838] via-[#1a4d4c] to-[#0d2224]', border: '#c4933b', emblem: '仙', fx: 'none', desc: 'Lưng bài ngọc bích khắc ấn Tiên cổ điển.' },
+  { id: 'card_black_dragon', name: 'Lưng Bài Hắc Long Họa Cổ', rarity: 'Tiên Phẩm', priceLinhThach: 400, bg: 'from-[#0f172a] via-[#1e293b] to-[#020617]', border: '#f59e0b', emblem: '龍', fx: 'shimmer_gold', desc: 'Mực đen huyền bí khắc ấn Hắc Long phát ánh kim.' },
+  { id: 'card_phoenix_flame', name: 'Lưng Bài Chu Tước Phượng Hoàng', rarity: 'Chí Tôn', priceLinhThach: 900, bg: 'from-[#7f1d1d] via-[#b91c1c] to-[#450a0a]', border: '#fde047', emblem: '鳳', fx: 'fire_pulse', desc: 'Hỏa diễm Chu Tước rực đỏ phát quang cháy rực.' },
+  { id: 'card_cosmos_star', name: 'Lưng Bài Tinh Hà Cổ Thần', rarity: 'Siêu Thoát', priceLinhThach: 1500, bg: 'from-[#1e1b4b] via-[#4c1d95] to-[#0f172a]', border: '#e879f9', emblem: '星', fx: 'cosmos_glow', desc: 'Tinh vân vũ trụ lấp lánh ánh tím xoay chuyển.' },
+  { id: 'card_toxic_lotus', name: 'Lưng Bài Hoa Độc Mạn Đà La', rarity: 'Tiên Phẩm', priceLinhThach: 700, bg: 'from-[#14532d] via-[#581c87] to-[#052e16]', border: '#4ade80', emblem: '毒', fx: 'toxic_pulse', desc: 'Sắc tím xanh hoa độc Bách Thảo lấp lánh phấn ma.' },
+  { id: 'card_thunder_emperor', name: 'Lưng Bài Cửu Thiên Tử Lôi', rarity: 'Chí Tôn', priceLinhThach: 1100, bg: 'from-[#1e1b4b] via-[#312e81] to-[#020617]', border: '#38bdf8', emblem: '雷', fx: 'lightning_pulse', desc: 'Tia sét xanh tím nhấp nháy uy áp Lôi Đạo.' },
+  { id: 'card_frost_jade', name: 'Lưng Bài Hàn Băng Tuyết Liên', rarity: 'Tiên Phẩm', priceLinhThach: 800, bg: 'from-[#0c4a6e] via-[#0891b2] to-[#082f49]', border: '#bae6fd', emblem: '冰', fx: 'frost_shine', desc: 'Hàn băng tinh khiết lấp lánh ánh sương tuyết.' },
+  { id: 'card_mecha_cyber', name: 'Lưng Bài Cơ Giáp Lõi Xanh', rarity: 'Thần Thoại', priceLinhThach: 1300, bg: 'from-[#18181b] via-[#27272a] to-[#09090b]', border: '#06b6d4', emblem: '⚡', fx: 'cyber_scan', desc: 'Lưng bài hợp kim cơ giáp phát tia quét năng lượng.' }
+];
+
+const GAME_WINGS = [
+  { id: 'wing_toxic_flower', name: 'Cánh Hoa Độc', rarity: 'Chí Tôn', priceLinhThach: 1200, color: '#a855f7', accent: '#22c55e', desc: 'Đôi cánh hoa mạn đà la tím lục tỏa phấn độc lung linh sau lưng.' },
+  { id: 'wing_eagle', name: 'Cánh Ưng Hoàng Kim', rarity: 'Chí Tôn', priceLinhThach: 1500, color: '#f59e0b', accent: '#fef08a', desc: 'Đôi cánh Đại Bàng sải rộng vỗ nhịp uy dũng giữa tầng mây.' },
+  { id: 'wing_phoenix', name: 'Cánh Phượng Hoàng Niết Bàn', rarity: 'Siêu Thoát', priceLinhThach: 2400, color: '#ef4444', accent: '#fde047', desc: 'Đôi cánh Phượng Hoàng hỏa diễm bùng cháy rực rỡ.' }
+];
+
+const GAME_TAILS = [
+  { id: 'tail_nine_fox', name: 'Cửu Vĩ Hồ Ly (9 Đuôi)', rarity: 'Chí Tôn', priceLinhThach: 1100, color: '#f8fafc', accent: '#fb7185', desc: 'Chín chiếc đuôi tuyết hồ phấp phới ánh lửa hoa bỉ ngạn.' },
+  { id: 'tail_ink_dragon', name: 'Đuôi Hắc Long Họa Cổ', rarity: 'Siêu Thoát', priceLinhThach: 1400, color: '#1e293b', accent: '#f59e0b', desc: 'Đuôi rồng thủy mặc uốn lượn tỏa kim quang uy nghiêm.' }
+];
+
+const GAME_WEAPONS = [
+  { id: 'sword_celestial', name: 'Tiên Kiếm Ngọc Bích', rarity: 'Tiên Phẩm', priceLinhThach: 950, image: '/assets/thuymac/accessories/sword_celestial.png', color: '#22d3ee', desc: 'Thanh phi kiếm ngọc bích lơ lửng hộ chủ bên cạnh nhân vật.' },
+  { id: 'sword_blood_demon', name: 'Huyết Ma Cự Kiếm', rarity: 'Chí Tôn', priceLinhThach: 1350, color: '#dc2626', desc: 'Ma kiếm huyết sát rực cháy hắc hỏa xoay quanh đạo hữu.' }
+];
+
+const GAME_PETS = [
+  { id: 'pet_jade_qilin', name: 'Tiểu Kỳ Lân Ngọc Bích', rarity: 'Tiên Phẩm', priceLinhThach: 800, color: '#10b981', accent: '#fde047', desc: 'Linh thú Kỳ Lân chạy lon ton qua lại dưới chân, tăng +10% tốc độ tu vi!' },
+  { id: 'pet_snow_fox', name: 'Tiểu Tuyết Hồ Bỉ Ngạn', rarity: 'Chí Tôn', priceLinhThach: 1200, color: '#f8fafc', accent: '#f43f5e', desc: 'Hồ ly tuyết nhỏ nhảy nhót lanh lợi, kéo may mắn khi đánh Boss!' },
+  { id: 'pet_mini_dragon', name: 'Tiểu Hắc Long Họa Cổ', rarity: 'Siêu Thoát', priceLinhThach: 1800, color: '#334155', accent: '#f59e0b', desc: 'Rồng mực nhỏ bay lượn qua lại quanh đạo đài, tỏa hào quang cổ họa!' }
+];
+
+const BOSS_SKINS = [
+  { id: 'boss_skin_default', name: 'Nguyên Bản Thủy Mặc', filter: 'none', glow: '#14b8a6' },
+  { id: 'boss_skin_crimson', name: 'Huyết Sát Ma Hóa', filter: 'hue-rotate(-40deg) saturate(1.75) contrast(1.12)', glow: '#ef4444' },
+  { id: 'boss_skin_golden', name: 'Hoàng Kim Thái Cổ', filter: 'sepia(0.75) saturate(2.1) brightness(1.08)', glow: '#f59e0b' },
+  { id: 'boss_skin_frost', name: 'Hàn Băng Tuyệt Địa', filter: 'hue-rotate(155deg) saturate(1.45) brightness(1.1)', glow: '#38bdf8' }
 ];
 
 // In-memory live Online Game Rooms for Đánh Bài Tu Tiên & Ma Sói Tu Tiên
@@ -3315,6 +3362,11 @@ app.get('/api/game/config', (_req, res) => {
     avatarFrames: cosmetics.avatarFrames,
     tableSkins: cosmetics.tableSkins,
     cardSkins: cosmetics.cardSkins,
+    wings: GAME_WINGS,
+    tails: GAME_TAILS,
+    weapons: GAME_WEAPONS,
+    pets: GAME_PETS,
+    bossSkins: BOSS_SKINS,
     techniques: THUY_MAC_TECHNIQUES,
     talents: THUY_MAC_TALENTS,
     sects: THUY_MAC_SECTS,
@@ -4369,20 +4421,28 @@ app.post('/api/game/minigame/settle', requireAuth, (req, res) => {
   });
 });
 
-// ==================== GAME COSMETICS SHOP (AVATAR FRAMES / TABLE SKINS / CARD SKINS) ====================
+// ==================== GAME COSMETICS SHOP (AVATAR FRAMES / TABLE / CARD / WINGS / TAILS / WEAPONS / PETS) ====================
 app.post('/api/game/cosmetics/buy', requireAuth, (req, res) => {
   const { category, itemId } = req.body || {};
   const db = loadDb();
   const cosmetics = ensureGameCosmetics(db);
-  const catalog =
-    category === 'frame' ? cosmetics.avatarFrames : category === 'table' ? cosmetics.tableSkins : category === 'card' ? cosmetics.cardSkins : null;
-  if (!catalog) return res.status(400).json({ error: 'Danh mục vật phẩm không hợp lệ.' });
-  const item = catalog.find((x) => x.id === itemId);
+  const map = {
+    frame: { catalog: cosmetics.avatarFrames, ownedKey: 'ownedFrames', equipKey: 'equippedFrame' },
+    table: { catalog: cosmetics.tableSkins, ownedKey: 'ownedTableSkins', equipKey: 'equippedTableSkin' },
+    card: { catalog: cosmetics.cardSkins, ownedKey: 'ownedCardSkins', equipKey: 'equippedCardSkin' },
+    wing: { catalog: GAME_WINGS, ownedKey: 'ownedWings', equipKey: 'equippedWings' },
+    tail: { catalog: GAME_TAILS, ownedKey: 'ownedTails', equipKey: 'equippedTail' },
+    weapon: { catalog: GAME_WEAPONS, ownedKey: 'ownedWeapons', equipKey: 'equippedWeapon' },
+    pet: { catalog: GAME_PETS, ownedKey: 'ownedPets', equipKey: 'equippedPet' }
+  };
+  if (!Object.prototype.hasOwnProperty.call(map, category)) {
+    return res.status(400).json({ error: 'Danh mục vật phẩm không hợp lệ.' });
+  }
+  const cfg = map[category];
+  const item = cfg.catalog.find((x) => x.id === itemId);
   if (!item) return res.status(404).json({ error: 'Không tìm thấy vật phẩm này.' });
 
-  const ownedKey = category === 'frame' ? 'ownedFrames' : category === 'table' ? 'ownedTableSkins' : 'ownedCardSkins';
-  const equipKey = category === 'frame' ? 'equippedFrame' : category === 'table' ? 'equippedTableSkin' : 'equippedCardSkin';
-
+  const { ownedKey, equipKey } = cfg;
   req.user[ownedKey] = Array.isArray(req.user[ownedKey]) ? req.user[ownedKey] : [];
   if (req.user[ownedKey].includes(item.id)) {
     return res.status(400).json({ error: 'Đạo hữu đã sở hữu vật phẩm này rồi!' });
@@ -4403,24 +4463,138 @@ app.post('/api/game/cosmetics/buy', requireAuth, (req, res) => {
 
 app.post('/api/game/cosmetics/equip', requireAuth, (req, res) => {
   const { category, itemId } = req.body || {};
-  const ownedKey = category === 'frame' ? 'ownedFrames' : category === 'table' ? 'ownedTableSkins' : category === 'card' ? 'ownedCardSkins' : null;
-  const equipKey = category === 'frame' ? 'equippedFrame' : category === 'table' ? 'equippedTableSkin' : category === 'card' ? 'equippedCardSkin' : null;
-  if (!ownedKey) return res.status(400).json({ error: 'Danh mục không hợp lệ.' });
+  const cosmetics = ensureGameCosmetics(loadDb());
+  const map = {
+    frame: { catalog: cosmetics.avatarFrames, ownedKey: 'ownedFrames', equipKey: 'equippedFrame', defaults: [] },
+    table: { catalog: cosmetics.tableSkins, ownedKey: 'ownedTableSkins', equipKey: 'equippedTableSkin', defaults: ['table_jade'] },
+    card: { catalog: cosmetics.cardSkins, ownedKey: 'ownedCardSkins', equipKey: 'equippedCardSkin', defaults: ['card_seal'] },
+    wing: { catalog: GAME_WINGS, ownedKey: 'ownedWings', equipKey: 'equippedWings', defaults: [] },
+    tail: { catalog: GAME_TAILS, ownedKey: 'ownedTails', equipKey: 'equippedTail', defaults: [] },
+    weapon: { catalog: GAME_WEAPONS, ownedKey: 'ownedWeapons', equipKey: 'equippedWeapon', defaults: [] },
+    pet: { catalog: GAME_PETS, ownedKey: 'ownedPets', equipKey: 'equippedPet', defaults: [] }
+  };
+  if (!Object.prototype.hasOwnProperty.call(map, category)) {
+    return res.status(400).json({ error: 'Danh mục không hợp lệ.' });
+  }
+  const cfg = map[category];
 
-  if (category === 'frame' && !itemId) {
-    req.user.equippedFrame = null;
+  if (!itemId && ['frame', 'wing', 'tail', 'weapon', 'pet'].includes(category)) {
+    req.user[cfg.equipKey] = null;
     saveDb();
-    return res.json({ user: sanitizeUser(req.user), message: 'Đã tháo Khung Avatar.' });
+    return res.json({ user: sanitizeUser(req.user), message: 'Đã tháo trang bị.' });
   }
 
-  const defaults = category === 'table' ? ['table_jade'] : category === 'card' ? ['card_seal'] : [];
-  const owned = [...new Set([...defaults, ...(Array.isArray(req.user[ownedKey]) ? req.user[ownedKey] : [])])];
+  if (!cfg.catalog.some((item) => item.id === itemId)) {
+    return res.status(404).json({ error: 'Không tìm thấy vật phẩm này.' });
+  }
+  const owned = [...new Set([...cfg.defaults, ...(Array.isArray(req.user[cfg.ownedKey]) ? req.user[cfg.ownedKey] : [])])];
   if (req.user.role !== 'admin' && !owned.includes(itemId)) {
     return res.status(400).json({ error: 'Bạn cần mua bằng Linh Thạch hoặc nhận từ Sự Kiện mới có thể trang bị!' });
   }
-  req.user[equipKey] = itemId;
+  req.user[cfg.equipKey] = itemId;
   saveDb();
   res.json({ user: sanitizeUser(req.user), message: 'Đã trang bị thành công!' });
+});
+
+// ==================== HỌC CHIÊU THỨC & LUYỆN HÓA CHIÊU NGOẠI TÔNG ====================
+const THUY_MAC_SECT_SKILLS = Object.freeze({
+  luu_van_tram: { name: 'Lưu Vân Trảm', sectId: 'lac_van_tong', tier: 1 },
+  van_bo_phieu_mieu: { name: 'Vân Bộ Phiêu Miểu', sectId: 'lac_van_tong', tier: 2 },
+  lac_vu_kiem_tran: { name: 'Lạc Vũ Kiếm Trận', sectId: 'lac_van_tong', tier: 3 },
+  van_van_quy_tong: { name: 'Tuyệt Kỹ: Vạn Vân Quy Tông', sectId: 'lac_van_tong', tier: 4 },
+  dang_man_trien_than: { name: 'Đằng Mạn Triền Thân', sectId: 'bach_thao_tien_tong', tier: 1 },
+  bach_hoa_chua_lanh: { name: 'Bách Hoa Chữa Lành', sectId: 'bach_thao_tien_tong', tier: 2 },
+  that_thai_doc_vu: { name: 'Thất Thải Độc Vụ', sectId: 'bach_thao_tien_tong', tier: 3 },
+  cuu_u_man_da_la: { name: 'Tuyệt Kỹ: Cửu U Mạn Đà La', sectId: 'bach_thao_tien_tong', tier: 4 },
+  hac_hoa_phan_tam: { name: 'Hắc Hỏa Phần Tâm', sectId: 'do_the_ma_vuc', tier: 1 },
+  ma_lien_tran_ap: { name: 'Ma Liên Trấn Áp', sectId: 'do_the_ma_vuc', tier: 2 },
+  huyet_anh_phan_than: { name: 'Huyết Ảnh Phân Thân', sectId: 'do_the_ma_vuc', tier: 3 },
+  hong_lien_nghiep_hoa: { name: 'Tuyệt Kỹ: Hồng Liên Nghiệp Hỏa', sectId: 'do_the_ma_vuc', tier: 4 },
+  pha_ma_am_ba: { name: 'Phá Ma Âm Ba', sectId: 'dieu_am_mon', tier: 1 },
+  thanh_tam_khuc: { name: 'Thanh Tâm Khúc', sectId: 'dieu_am_mon', tier: 2 },
+  me_hon_dieu_khuc: { name: 'Mê Hồn Diệu Khúc', sectId: 'dieu_am_mon', tier: 3 },
+  thap_dien_mai_phuc: { name: 'Tuyệt Kỹ: Thập Diện Mai Phục', sectId: 'dieu_am_mon', tier: 4 },
+  sa_bao_quyen_thien: { name: 'Sa Bạo Quyển Thiên', sectId: 'hoang_phong_coc', tier: 1 },
+  hoang_kim_ho_the: { name: 'Hoàng Kim Hộ Thể', sectId: 'hoang_phong_coc', tier: 2 },
+  dia_liet_son_bang: { name: 'Địa Liệt Sơn Băng', sectId: 'hoang_phong_coc', tier: 3 },
+  hoang_phong_thien_tran: { name: 'Tuyệt Kỹ: Hoàng Phong Thiên Trận', sectId: 'hoang_phong_coc', tier: 4 },
+  han_suong_kiem_vu: { name: 'Hàn Sương Kiếm Vũ', sectId: 'han_bang_tong', tier: 1 },
+  ngoc_bang_lien_hoa: { name: 'Ngọc Băng Liên Hoa', sectId: 'han_bang_tong', tier: 2 },
+  bang_phong_toa_mach: { name: 'Băng Phong Tỏa Mạch', sectId: 'han_bang_tong', tier: 3 },
+  van_ly_bang_phong: { name: 'Tuyệt Kỹ: Vạn Lý Băng Phong', sectId: 'han_bang_tong', tier: 4 }
+});
+
+app.post('/api/game/thuymac/skill/learn', requireAuth, (req, res) => {
+  const skillId = String(req.body?.skillId || '');
+  const skill = Object.prototype.hasOwnProperty.call(THUY_MAC_SECT_SKILLS, skillId)
+    ? THUY_MAC_SECT_SKILLS[skillId]
+    : null;
+  if (!skill) return res.status(404).json({ error: 'Không tìm thấy chiêu thức trong bí tịch.' });
+  const tm = ensureThuyMacState(req.user);
+  tm.learnedSkills = Array.isArray(tm.learnedSkills) ? tm.learnedSkills : [];
+  tm.equippedSkills = Array.isArray(tm.equippedSkills) ? tm.equippedSkills : [];
+
+  if (!tm.sectId) {
+    return res.status(400).json({ error: 'Hãy gia nhập một tông môn trước khi lĩnh hội chiêu thức.' });
+  }
+  if (tm.learnedSkills.includes(skillId)) {
+    return res.status(400).json({ error: 'Đạo hữu đã lĩnh hội chiêu thức này rồi!' });
+  }
+
+  const isCrossSect = skill.sectId !== tm.sectId;
+  const t = skill.tier;
+  const costLT = isCrossSect ? t * 140 : (t - 1) * 60;
+  const costDan = isCrossSect ? t * 4 : (t - 1) * 2;
+  const costPhu = isCrossSect ? Math.max(1, t - 1) : (t === 4 ? 1 : 0);
+
+  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+  if (req.user.role !== 'admin') {
+    const linhThach = Number(req.user.items.linhThach) || 0;
+    const danDuoc = Number(req.user.items.danDuoc) || 0;
+    const doKiepPhu = Number(req.user.items.doKiepPhu) || 0;
+    if (linhThach < costLT || danDuoc < costDan || doKiepPhu < costPhu) {
+      return res.status(400).json({
+        error: `Chưa đủ nguyên liệu luyện hóa! Cần: ${costLT} Linh Thạch, ${costDan} Đan Dược${costPhu > 0 ? `, ${costPhu} Độ Kiếp Phù` : ''}.`
+      });
+    }
+    req.user.items.linhThach = linhThach - costLT;
+    req.user.items.danDuoc = danDuoc - costDan;
+    req.user.items.doKiepPhu = doKiepPhu - costPhu;
+  }
+
+  tm.learnedSkills.push(skillId);
+  if (tm.equippedSkills.length < 4 && !tm.equippedSkills.includes(skillId)) {
+    tm.equippedSkills.push(skillId);
+  }
+  appendThuyMacLog(
+    req.user,
+    'milestone',
+    `${isCrossSect ? '🔥 Luyện Hóa Ngoại Tông' : '📖 Lĩnh Hội Chiêu Thức'}: 【${skill.name}】!`
+  );
+  saveDb();
+  res.json({
+    user: sanitizeUser(req.user),
+    message: `✨ Đã ${isCrossSect ? 'luyện hóa thành công chiêu ngoại tông' : 'học thành công'} 【${skill.name}】!`
+  });
+});
+
+app.post('/api/game/thuymac/skill/equip', requireAuth, (req, res) => {
+  const { skillIds } = req.body || {};
+  if (!Array.isArray(skillIds)) return res.status(400).json({ error: 'Danh sách chiêu không hợp lệ.' });
+  if (skillIds.length > 4 || skillIds.some(
+    (id) => typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(THUY_MAC_SECT_SKILLS, id)
+  )) {
+    return res.status(400).json({ error: 'Chỉ có thể trang bị tối đa 4 chiêu thức hợp lệ.' });
+  }
+  const tm = ensureThuyMacState(req.user);
+  const learned = Array.isArray(tm.learnedSkills) ? tm.learnedSkills : [];
+  const uniqueSkillIds = [...new Set(skillIds)];
+  if (req.user.role !== 'admin' && uniqueSkillIds.some((id) => !learned.includes(id))) {
+    return res.status(400).json({ error: 'Bạn chỉ có thể trang bị chiêu thức đã lĩnh hội.' });
+  }
+  tm.equippedSkills = uniqueSkillIds;
+  saveDb();
+  res.json({ user: sanitizeUser(req.user), message: `Đã trang bị ${uniqueSkillIds.length}/4 chiêu thức xuất chiến!` });
 });
 
 // ==================== ONLINE ROOMS & MATCHMAKING (ĐÁNH BÀI & MA SÓI) ====================

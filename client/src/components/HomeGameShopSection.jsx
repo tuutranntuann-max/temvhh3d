@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { apiFetch } from '../api';
 import AvatarWithFrame from './AvatarWithFrame';
 import { getSkinAsset } from './AnimatedSkinAura';
+import GameEquipmentShop from './GameEquipmentShop';
 
 export default function HomeGameShopSection() {
   const { user, setUser, gameConfig, showToast, setAuthModalOpen } = useApp();
@@ -16,6 +17,10 @@ export default function HomeGameShopSection() {
   const skins = gameConfig?.skins || [];
   const tableSkins = gameConfig?.tableSkins || [];
   const cardSkins = gameConfig?.cardSkins || [];
+  const equipmentCount = ['wings', 'tails', 'weapons', 'pets'].reduce(
+    (count, key) => count + (gameConfig?.[key]?.length || 0),
+    0
+  );
 
   const handleAction = async (endpoint, body, key) => {
     if (!user) {
@@ -37,7 +42,7 @@ export default function HomeGameShopSection() {
     }
   };
 
-  if (!avatarFrames.length && !skins.length) return null;
+  if (!avatarFrames.length && !skins.length && !tableSkins.length && !cardSkins.length && !equipmentCount) return null;
 
   return (
     <section className="rounded-3xl bg-gradient-to-br from-[#141824] via-[#171c2b] to-[#11141e] border border-amber-500/25 p-5 sm:p-6 shadow-2xl space-y-5">
@@ -82,7 +87,8 @@ export default function HomeGameShopSection() {
           { id: 'frames', label: `🔥 Khung Avatar (${avatarFrames.length})` },
           { id: 'skins', label: `👘 Pháp Y / Skin 2D (${skins.length})` },
           { id: 'tables', label: `🃏 Skin Bàn Bài (${tableSkins.length})` },
-          { id: 'cards', label: `🎴 Skin Bộ Bài (${cardSkins.length})` }
+          { id: 'cards', label: `🎴 Skin Bộ Bài (${cardSkins.length})` },
+          { id: 'equipment', label: `🪽 Trang Bị Nhân Vật (${equipmentCount})` }
         ].map((t) => (
           <button
             key={t.id}
@@ -210,8 +216,9 @@ export default function HomeGameShopSection() {
             return (
               <div key={tb.id} className="hh-card rounded-2xl overflow-hidden flex flex-col justify-between">
                 <div>
-                  <div className={`h-28 bg-gradient-to-b ${tb.bgClass} border-b-4 flex items-center justify-center relative`} style={{ borderColor: tb.borderColor }}>
-                    <span className="text-3xl font-bold text-amber-200" style={{ fontFamily: "'Charm', cursive" }}>♠♥♦♣</span>
+                  <div className={`h-28 bg-gradient-to-b ${tb.bgClass} border-b-4 flex items-center justify-center relative overflow-hidden`} style={{ borderColor: tb.borderColor }}>
+                    {tb.image && <img src={tb.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-75" />}
+                    <span className="relative z-10 text-3xl font-bold text-amber-200 drop-shadow-lg" style={{ fontFamily: "'Charm', cursive" }}>♠♥♦♣</span>
                     <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/60 text-amber-200 text-[10px] font-bold">{tb.rarity}</span>
                   </div>
                   <div className="p-3 space-y-1">
@@ -286,6 +293,8 @@ export default function HomeGameShopSection() {
           })}
         </div>
       )}
+
+      {tab === 'equipment' && <GameEquipmentShop variant="dark" />}
     </section>
   );
 }

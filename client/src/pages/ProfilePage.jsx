@@ -286,7 +286,13 @@ export default function ProfilePage() {
           <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
             NGƯỜI THEO DÕI
           </p>
-          <p className="text-lg font-extrabold text-white mt-0.5">{user.followers || 0}</p>
+          <p className="text-lg font-extrabold text-white mt-0.5">
+            {(user.followers || 0) >= 1000000
+              ? `${((user.followers || 0) / 1000000).toFixed((user.followers || 0) % 1000000 === 0 ? 0 : 1)}M`
+              : (user.followers || 0) >= 1000
+              ? `${((user.followers || 0) / 1000).toFixed(1)}K`
+              : user.followers || 0}
+          </p>
         </div>
         <div className="p-4 sm:px-6">
           <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">

@@ -62,12 +62,22 @@ function AppShell() {
   const { toasts, notify } = useApp();
 
   const isSharedRoom = location.pathname.startsWith('/phong-chung');
+  const isGameFullscreen =
+    location.pathname.startsWith('/tu-luyen') ||
+    location.pathname.startsWith('/cultivation') ||
+    location.pathname.startsWith('/boss');
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0f1014]">
       <TopMarqueeBanner />
       <Navbar />
-      <main className="flex-1 w-full max-w-[1340px] mx-auto px-4 pt-6 pb-20">
+      <main
+        className={
+          isGameFullscreen
+            ? 'flex-1 w-full max-w-none px-0 sm:px-2 pt-1 pb-2'
+            : 'flex-1 w-full max-w-[1340px] mx-auto px-4 pt-6 pb-20'
+        }
+      >
         <AnimatedRoutes />
       </main>
       <AuthModal />

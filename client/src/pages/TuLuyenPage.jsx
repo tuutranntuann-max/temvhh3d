@@ -30,9 +30,18 @@ import { apiFetch } from '../api';
 import ThuyMacSimFlow from '../components/ThuyMacSimFlow';
 import ThuyMacBossArena from '../components/ThuyMacBossArena';
 import AnimatedSkinAura, { getSkinAsset } from '../components/AnimatedSkinAura';
+import GameEquipmentShop from '../components/GameEquipmentShop';
+import {
+  EquippedTailOverlay,
+  EquippedWeaponOverlay,
+  EquippedWingsOverlay,
+  RoamingSpiritPet,
+  SectFootAura
+} from '../components/CharacterVisualLayers';
 import TuTienCardGame from '../components/TuTienCardGame';
 import MaSoiTuTienGame from '../components/MaSoiTuTienGame';
 import AvatarWithFrame from '../components/AvatarWithFrame';
+import { SECT_SKILL_SETS } from '../data/sectSkills';
 
 const DOCK_ITEMS = [
   { id: 'nhan_vat', label: 'Nhân Vật', icon: User },
@@ -49,6 +58,12 @@ const CULTIVATION_PATHS = [
   'Thể Tu • Khí Huyết',
   'Đan Tu • Trường Sinh'
 ];
+
+const getSectSkillCost = (tier, isCrossSect) => ({
+  linhThach: isCrossSect ? tier * 140 : (tier - 1) * 60,
+  danDuoc: isCrossSect ? tier * 4 : (tier - 1) * 2,
+  doKiepPhu: isCrossSect ? Math.max(1, tier - 1) : tier === 4 ? 1 : 0
+});
 
 export default function TuLuyenPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -211,6 +226,21 @@ export default function TuLuyenPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const toggleEquippedSkill = (skillId) => {
+    const equipped = Array.isArray(tm.equippedSkills) ? tm.equippedSkills : [];
+    if (equipped.includes(skillId)) {
+      callGameApi('/api/game/thuymac/skill/equip', {
+        skillIds: equipped.filter((id) => id !== skillId)
+      });
+      return;
+    }
+    if (equipped.length >= 4) {
+      showToast('Chỉ có thể trang bị tối đa 4 chiêu thức.', 'error');
+      return;
+    }
+    callGameApi('/api/game/thuymac/skill/equip', { skillIds: [...equipped, skillId] });
   };
 
   const handleBreakthrough = async () => {
@@ -765,6 +795,9 @@ export default function TuLuyenPage() {
                       </span>
                     </div>
                     <div className="relative my-3 w-72 h-72 flex items-center justify-center">
+                      <SectFootAura sectId={tm.sectId || 'lac_van_tong'} size={250} />
+                      <EquippedWingsOverlay wingId={user?.equippedWings} />
+                      <EquippedTailOverlay tailId={user?.equippedTail} />
                       <AnimatedSkinAura
                         skinId={user?.equippedSkin || 'skin_default'}
                         pose="stand"
@@ -773,6 +806,8 @@ export default function TuLuyenPage() {
                         showAura={false}
                         showHairWind={false}
                       />
+                      <EquippedWeaponOverlay weaponId={user?.equippedWeapon} />
+                      <RoamingSpiritPet petId={user?.equippedPet} />
                     </div>
                     <div className="w-full max-w-sm space-y-2.5">
                       <div className="text-center font-bold text-sm text-[#1f2e3a]">
@@ -1107,12 +1142,17 @@ export default function TuLuyenPage() {
                         </motion.svg>
                       )}
                       <div className="relative z-10 translate-y-2">
+                        <SectFootAura sectId={tm.sectId || 'lac_van_tong'} size={245} />
+                        <EquippedWingsOverlay wingId={user?.equippedWings} scale={0.9} />
+                        <EquippedTailOverlay tailId={user?.equippedTail} />
                         <AnimatedSkinAura
                           skinId={user?.equippedSkin || 'skin_default'}
                           pose="sit"
                           fallbackImage={currentSkin.image}
                           heightClass="h-[215px] sm:h-[255px]"
                         />
+                        <EquippedWeaponOverlay weaponId={user?.equippedWeapon} />
+                        <RoamingSpiritPet petId={user?.equippedPet} />
                       </div>
                     </div>
 
@@ -1237,7 +1277,9 @@ export default function TuLuyenPage() {
                     { id: 'skin', label: 'Pháp Y (Skin 2D)' },
                     { id: 'khung_avatar', label: '🔥 Shop Khung Avatar' },
                     { id: 'skin_ban', label: '🃏 Shop Skin Bàn Bài' },
-                    { id: 'skin_bai', label: '🎴 Shop Skin Bộ Bài' }
+                    { id: 'skin_bai', label: '🎴 Shop Skin Bộ Bài' },
+                    { id: 'trang_bi_3d', label: '🪽 Cánh, Đuôi, Vũ Khí & Pet' },
+                    { id: 'chieu_thuc', label: '📖 Học Chiêu / Ngoại Tông' }
                   ].map((bt) => (
                     <button
                       key={bt.id}
@@ -1458,8 +1500,9 @@ export default function TuLuyenPage() {
                         return (
                           <div key={tb.id} className="rounded-2xl overflow-hidden bg-[#faf7f0] border border-[#cfc4ab] flex flex-col justify-between shadow-sm">
                             <div>
-                              <div className={`h-32 bg-gradient-to-b ${tb.bgClass} border-b-4 flex items-center justify-center relative`} style={{ borderColor: tb.borderColor }}>
-                                <span className="text-3xl font-bold text-amber-200 opacity-85" style={{ fontFamily: "'Charm', cursive" }}>♠♥♦♣</span>
+                              <div className={`h-32 bg-gradient-to-b ${tb.bgClass} border-b-4 flex items-center justify-center relative overflow-hidden`} style={{ borderColor: tb.borderColor }}>
+                                {tb.image && <img src={tb.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-75" />}
+                                <span className="relative z-10 text-3xl font-bold text-amber-200 opacity-85 drop-shadow-lg" style={{ fontFamily: "'Charm', cursive" }}>♠♥♦♣</span>
                                 <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/55 text-amber-200 text-[10px] font-bold">{tb.rarity}</span>
                               </div>
                               <div className="p-3 space-y-1">
@@ -1513,6 +1556,97 @@ export default function TuLuyenPage() {
                               )}
                             </div>
                           </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {bagTab === 'trang_bi_3d' && <GameEquipmentShop variant="light" />}
+
+                {bagTab === 'chieu_thuc' && (
+                  <div className="space-y-5">
+                    <div className="rounded-2xl border border-[#cfc4ab] bg-[#faf7f0] p-4 text-sm text-[#4a637d]">
+                      <h3 className="font-bold text-[#1a4d4c]">Bí Tịch Tông Môn &amp; Luyện Hóa Ngoại Tông</h3>
+                      <p className="mt-1 text-xs">
+                        Chiêu cùng tông môn sẽ dễ lĩnh hội hơn; chiêu tông môn khác cần thêm nguyên liệu. Tối đa 4 chiêu được trang bị vào trận.
+                      </p>
+                      <p className="mt-2 text-xs font-semibold">
+                        Tông môn hiện tại: {currentSect?.name || 'Chưa gia nhập'} • Đang trang bị: {tm.equippedSkills?.length || 0}/4
+                      </p>
+                      {!tm.sectId && (
+                        <p className="mt-2 text-xs font-bold text-[#a63d2d]">
+                          Hãy gia nhập một tông môn trong tab Tông Môn trước khi học chiêu.
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-5">
+                      {Object.entries(SECT_SKILL_SETS).map(([skillSectId, skillSet]) => {
+                        const isCrossSect = skillSectId !== tm.sectId;
+                        const learnedSkills = Array.isArray(tm.learnedSkills) ? tm.learnedSkills : [];
+                        const equippedSkills = Array.isArray(tm.equippedSkills) ? tm.equippedSkills : [];
+                        return (
+                          <section key={skillSectId} className="rounded-2xl border border-[#cfc4ab] bg-white/70 p-4">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                              <h4 className="font-bold text-[#1f2e3a]">{skillSet.sectName}</h4>
+                              <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                                isCrossSect ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800'
+                              }`}>
+                                {isCrossSect ? 'Luyện Hóa Ngoại Tông' : 'Bí Tịch Bản Môn'}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                              {skillSet.moves.map((skill, index) => {
+                                const tier = index + 1;
+                                const cost = getSectSkillCost(tier, isCrossSect);
+                                const learned = learnedSkills.includes(skill.id);
+                                const equipped = equippedSkills.includes(skill.id);
+                                const canAfford =
+                                  user?.role === 'admin' ||
+                                  (linhThach >= cost.linhThach && danDuoc >= cost.danDuoc && doKiepPhu >= cost.doKiepPhu);
+                                const canEquip = equipped || equippedSkills.length < 4;
+                                return (
+                                  <article key={skill.id} className="rounded-xl border border-[#d9d1c1] bg-[#faf7f0] p-3">
+                                    <div className="flex items-start justify-between gap-3">
+                                      <div>
+                                        <h5 className="text-sm font-bold text-[#1f2e3a]">{skill.name}</h5>
+                                        <p className="mt-1 text-[11px] text-[#5e7180]">{skill.desc}</p>
+                                      </div>
+                                      <span className="shrink-0 rounded-full bg-[#1a4d4c]/10 px-2 py-1 text-[10px] font-bold text-[#1a4d4c]">
+                                        Tầng {tier}
+                                      </span>
+                                    </div>
+                                    <p className="mt-2 text-[10px] font-semibold text-[#6b5b43]">
+                                      {user?.role === 'admin'
+                                        ? 'Miễn phí (quản trị viên)'
+                                        : `${cost.linhThach} LT • ${cost.danDuoc} Đan${cost.doKiepPhu ? ` • ${cost.doKiepPhu} Phù` : ''}`}
+                                    </p>
+                                    {learned ? (
+                                      <button
+                                        onClick={() => toggleEquippedSkill(skill.id)}
+                                        disabled={busy || !canEquip}
+                                        className={`mt-3 w-full cursor-pointer rounded-lg py-2 text-xs font-bold disabled:opacity-45 ${
+                                          equipped
+                                            ? 'bg-emerald-700 text-white'
+                                            : 'bg-[#1f3a52] text-white'
+                                        }`}
+                                      >
+                                        {equipped ? '✓ Đang Trang Bị • Bỏ Chiêu' : 'Trang Bị Chiêu'}
+                                      </button>
+                                    ) : (
+                                      <button
+                                        onClick={() => callGameApi('/api/game/thuymac/skill/learn', { skillId: skill.id })}
+                                        disabled={busy || !tm.sectId || !canAfford}
+                                        className="mt-3 w-full cursor-pointer rounded-lg bg-[#a63d2d] py-2 text-xs font-bold text-white disabled:opacity-45"
+                                      >
+                                        {isCrossSect ? 'Luyện Hóa Ngoại Tông' : 'Lĩnh Hội Chiêu Thức'}
+                                      </button>
+                                    )}
+                                  </article>
+                                );
+                              })}
+                            </div>
+                          </section>
                         );
                       })}
                     </div>
