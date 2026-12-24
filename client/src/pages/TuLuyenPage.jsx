@@ -206,7 +206,7 @@ export default function TuLuyenPage() {
 
   // ==================== API HANDLERS ====================
   const callGameApi = async (endpoint, body = {}, onSuccess) => {
-    if (!requireLogin() || busy) return;
+    if (!requireLogin() || busy) return null;
     setBusy(true);
     try {
       const data = await apiFetch(endpoint, {
@@ -221,8 +221,10 @@ export default function TuLuyenPage() {
       }
       if (data.message) showToast(data.message);
       if (onSuccess) onSuccess(data);
+      return data;
     } catch (err) {
       showToast(err.message, 'error');
+      return null;
     } finally {
       setBusy(false);
     }

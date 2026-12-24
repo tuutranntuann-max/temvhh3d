@@ -168,6 +168,11 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
   const [spinRevealed, setSpinRevealed] = useState(false);
   const [skyTransition, setSkyTransition] = useState(null); // { kind: 'night' | 'day', dayNum, id }
   const [prankMap, setPrankMap] = useState({}); // { [playerId]: { id, itemId } }
+  const chargedStakeRef = useRef(0);
+  const matchStartingRef = useRef(false);
+  const matchFinishedRef = useRef(false);
+  const leavingMatchRef = useRef(false);
+  const spinTimeoutsRef = useRef([]);
 
   const handleThrowWolfPrank = (itemId) => {
     const targetId = selectedTarget || players.find((p) => !p.isMe && p.alive)?.id;
@@ -231,6 +236,10 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
     if (phase === 'lobby') stopSpeech();
     return () => stopSpeech();
   }, [phase]);
+
+  useEffect(() => () => {
+    spinTimeoutsRef.current.forEach(clearTimeout);
+  }, []);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -302,7 +311,7 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
         if (res.room) {
           setActiveRoom(res.room);
           if (res.room.status === 'playing' && phase === 'lobby') {
-            startGame(res.room.players);
+            startGame(res.room.players, res.room.stake);
           }
         }
       } catch {}
@@ -402,6 +411,10 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
   };
 
   const finishMatch = async (winObj, list) => {
+    if (matchFinishedRef.current || leavingMatchRef.current) return;
+    matchFinishedRef.current = true;
+    const settledStake = chargedStakeRef.current;
+    chargedStakeRef.current = 0;
     setWinnerInfo(winObj);
     setPhase('ended');
     narrate(`${winObj.title} ${winObj.desc}`);
@@ -411,16 +424,34 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
       winObj.team === ROLES[myPlayer?.role]?.team ||
       (winObj.team === 'jester' && myPlayer?.role === 'jester') ||
       (winObj.team === 'serial_killer' && myPlayer?.role === 'serial_killer');
-    if (stake > 0 && didIWin) {
-      await onSettle?.({ game: 'werewolf', delta: Math.round(stake * 2.5), note: `Thắng Ma Sói Tu Tiên (+${Math.round(stake * 2.5)} LT)` });
+    if (settledStake > 0 && didIWin) {
+      const reward = Math.round(settledStake * 2.5);
+      await onSettle?.({ game: 'werewolf', delta: reward, note: `Thắng Ma Sói Tu Tiên (+${reward} LT)` });
     }
   };
 
-  const startGame = async (onlineRoster = null) => {
-    if (stake > 0 && linhThach < stake) return;
-    if (stake > 0) {
-      await onSettle?.({ game: 'werewolf', delta: -stake, note: `Vào ván Ma Sói Tu Tiên (-${stake} LT)` });
+  const startGame = async (onlineRoster = null, onlineStake = stake) => {
+    if (matchStartingRef.current || phase !== 'lobby') return;
+    if (onlineRoster && !onlineRoster.some((player) => player.id === user?.id)) {
+      setActiveRoom(null);
+      return;
     }
+    const matchStake = onlineRoster ? Math.max(0, Math.round(Number(onlineStake) || 0)) : stake;
+    if (matchStake > 0 && linhThach < matchStake) {
+      setNarratorText(`Không đủ ${matchStake} Linh Thạch để vào ván.`);
+      return;
+    }
+    matchStartingRef.current = true;
+    setStake(matchStake);
+    if (matchStake > 0) {
+      const settlement = await onSettle?.({ game: 'werewolf', delta: -matchStake, note: `Vào ván Ma Sói Tu Tiên (-${matchStake} LT)` });
+      if (!settlement?.user) {
+        matchStartingRef.current = false;
+        return;
+      }
+      chargedStakeRef.current = matchStake;
+    }
+    matchFinishedRef.current = false;
     const count = Math.max(6, Math.min(16, playerCount));
     const pool = buildRolePool(count);
     const shuffledNames = [...BOT_NAMES].sort(() => Math.random() - 0.5);
@@ -492,15 +523,57 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
     setSpinTargetDeg(stopAngle);
     setPhase('role_spin');
 
-    setTimeout(() => {
-      setSpinRevealed(true);
-      narrate(`Vòng quay dừng lại! Chức vụ bí mật của bạn là ${myRole.name} (${myRole.sect}). Đêm thứ 1 chuẩn bị bắt đầu!`);
-    }, 3200);
+    spinTimeoutsRef.current.forEach(clearTimeout);
+    spinTimeoutsRef.current = [
+      setTimeout(() => {
+        setSpinRevealed(true);
+        narrate(`Vòng quay dừng lại! Chức vụ bí mật của bạn là ${myRole.name} (${myRole.sect}). Đêm thứ 1 chuẩn bị bắt đầu!`);
+      }, 3200),
+      setTimeout(() => {
+        setPhase('night');
+        setTimer(speedMode === 'blitz' ? 12 : 20);
+      }, 5400)
+    ];
+    matchStartingRef.current = false;
+  };
 
-    setTimeout(() => {
-      setPhase('night');
-      setTimer(speedMode === 'blitz' ? 12 : 20);
-    }, 5400);
+  const leaveMatch = async () => {
+    if (leavingMatchRef.current) return;
+    leavingMatchRef.current = true;
+    const refundAmount = chargedStakeRef.current;
+    const shouldRefund = refundAmount > 0 && !matchFinishedRef.current;
+    matchFinishedRef.current = true;
+
+    if (shouldRefund) {
+      const refund = await onSettle?.({
+        game: 'werewolf',
+        delta: refundAmount,
+        note: `Hoàn cược Ma Sói Tu Tiên khi rời ván (+${refundAmount} LT)`
+      });
+      if (!refund?.user) {
+        matchFinishedRef.current = false;
+        leavingMatchRef.current = false;
+        return;
+      }
+      chargedStakeRef.current = 0;
+      matchFinishedRef.current = true;
+    }
+
+    spinTimeoutsRef.current.forEach(clearTimeout);
+    spinTimeoutsRef.current = [];
+    if (activeRoom?.id) {
+      try {
+        await apiFetch(`/api/game/rooms/${activeRoom.id}/leave`, { method: 'POST', body: JSON.stringify({}) });
+      } catch (error) {
+        setNarratorText(`Không thể cập nhật trạng thái phòng: ${error.message}`);
+      }
+    }
+    setActiveRoom(null);
+    setPlayers([]);
+    setWinnerInfo(null);
+    setTimer(0);
+    setPhase('lobby');
+    leavingMatchRef.current = false;
   };
 
   const resolveNight = (playerAction = {}) => {
@@ -937,6 +1010,13 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
 
     return (
       <div className="rounded-3xl bg-gradient-to-b from-[#0f172a] via-[#1c192b] to-[#0b0e17] border-2 border-amber-500/60 p-6 sm:p-8 text-white shadow-2xl flex flex-col items-center justify-center min-h-[540px] space-y-6 relative overflow-hidden">
+        <button
+          onClick={leaveMatch}
+          disabled={leavingMatchRef.current}
+          className="absolute top-4 left-4 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-bold flex items-center gap-1 cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Rời ván • Hoàn cược
+        </button>
         <div className="text-center space-y-1">
           <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold uppercase tracking-widest">
             Thiên Mệnh An Bài
@@ -1392,6 +1472,24 @@ export default function MaSoiTuTienGame({ user, onSettle, onExit }) {
                     ✅ Xác Nhận Phán Quyết {selectedTarget ? `(#${players.find((p) => p.id === selectedTarget)?.seat})` : '(Bỏ Qua)'}
                   </button>
                 </div>
+              )}
+              {phase !== 'ended' && (
+                <button
+                  onClick={leaveMatch}
+                  disabled={leavingMatchRef.current}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 ${isNight ? 'bg-slate-700 hover:bg-slate-600 text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'}`}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> Rời ván • Hoàn cược
+                </button>
+              )}
+              {phase === 'ended' && (
+                <button
+                  onClick={leaveMatch}
+                  disabled={leavingMatchRef.current}
+                  className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> Rời phòng
+                </button>
               )}
             </div>
           </div>

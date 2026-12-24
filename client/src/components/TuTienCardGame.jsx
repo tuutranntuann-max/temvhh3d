@@ -984,7 +984,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
       <div className="flex flex-wrap items-center justify-between gap-2 bg-[#faf7f0]/95 border border-[#cfc4ab] rounded-2xl px-4 py-2.5 shadow-sm">
         <div className="flex items-center gap-2.5">
           <button
-            onClick={() => { setMode(null); setPhase('idle'); }}
+            onClick={leaveOnlineRoom}
             className="px-3 py-1.5 rounded-xl bg-[#eae5d8] hover:bg-[#ded7c5] text-[#1f2e3a] text-xs font-bold flex items-center gap-1 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Rời Bàn
