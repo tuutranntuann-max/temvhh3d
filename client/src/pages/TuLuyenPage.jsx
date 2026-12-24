@@ -42,6 +42,7 @@ import TuTienCardGame from '../components/TuTienCardGame';
 import MaSoiTuTienGame from '../components/MaSoiTuTienGame';
 import AvatarWithFrame from '../components/AvatarWithFrame';
 import { SECT_SKILL_SETS } from '../data/sectSkills';
+import { isBossUnlocked } from '../data/bossProgression';
 
 const DOCK_ITEMS = [
   { id: 'nhan_vat', label: 'Nhân Vật', icon: User },
@@ -58,6 +59,16 @@ const CULTIVATION_PATHS = [
   'Thể Tu • Khí Huyết',
   'Đan Tu • Trường Sinh'
 ];
+
+const formatCountdown = (seconds) => {
+  const safeSeconds = Math.max(0, Math.floor(seconds || 0));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const remainder = safeSeconds % 60;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+    : `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+};
 
 const getSectSkillCost = (tier, isCrossSect) => ({
   linhThach: isCrossSect ? tier * 140 : (tier - 1) * 60,
@@ -79,11 +90,19 @@ export default function TuLuyenPage() {
   const [meditateBgMode, setMeditateBgMode] = useState('lotus'); // 'lotus' | 'cloud'
   const [tuLuyenSubTab, setTuLuyenSubTab] = useState('canh_gioi');
   const [showRankingModal, setShowRankingModal] = useState(false);
+  const [meditationDurationMinutes, setMeditationDurationMinutes] = useState(10);
+  const [clockNow, setClockNow] = useState(Date.now());
 
   const { user, setUser, gameConfig, showToast, setAuthModalOpen, refreshContent } = useApp();
   const [busy, setBusy] = useState(false);
   const [tribulationFx, setTribulationFx] = useState(false);
   const [maintSecondsLeft, setMaintSecondsLeft] = useState(null);
+  const meditationSession = user?.meditationSession || null;
+
+  useEffect(() => {
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Live 1-second countdown timer for Game Maintenance Mode
   useEffect(() => {
@@ -193,16 +212,35 @@ export default function TuLuyenPage() {
   const linhThach = user?.items?.linhThach || 0;
   const danDuoc = user?.items?.danDuoc || 0;
   const doKiepPhu = user?.items?.doKiepPhu || 0;
+  const realmProgress = user?.realmProgress || {
+    stageName: 'Sơ Kỳ',
+    star: 1,
+    isPeak: false,
+    nextExpRequired: nextRealm?.expRequired || 0
+  };
+  const meditationElapsed = meditationSession
+    ? Math.min(
+        meditationSession.durationSeconds,
+        meditationSession.elapsedSeconds + Math.max(0, Math.floor((clockNow - meditationSession.lastHeartbeatAt) / 1000))
+      )
+    : 0;
+  const meditationRemaining = meditationSession
+    ? Math.max(0, meditationSession.durationSeconds - meditationElapsed)
+    : 0;
+  const nextSubrealmExp = realmProgress.nextExpRequired || 0;
   const expPct = nextRealm
-    ? Math.min(100, Math.round(((user?.exp || 0) / Math.max(1, nextRealm.expRequired)) * 100))
+    ? realmProgress.isPeak
+      ? 100
+      : Math.min(100, Math.round(((user?.exp || 0) / Math.max(1, nextSubrealmExp)) * 100))
     : 100;
   const reqItems = nextRealm?.itemsRequired || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
   const canBreakthrough =
     Boolean(user && nextRealm) &&
-    (user.exp || 0) >= nextRealm.expRequired &&
-    linhThach >= (reqItems.linhThach || 0) &&
-    danDuoc >= (reqItems.danDuoc || 0) &&
-    doKiepPhu >= (reqItems.doKiepPhu || 0);
+    (realmProgress.isPeak
+      ? linhThach >= (reqItems.linhThach || 0) &&
+        danDuoc >= (reqItems.danDuoc || 0) &&
+        doKiepPhu >= (reqItems.doKiepPhu || 0)
+      : (user.exp || 0) >= nextSubrealmExp);
 
   // ==================== API HANDLERS ====================
   const callGameApi = async (endpoint, body = {}, onSuccess) => {
@@ -641,7 +679,7 @@ export default function TuLuyenPage() {
                       label: 'Tụ Linh Trận',
                       sub: 'x3 Tu Vi • 10 💎',
                       icon: Flame,
-                      onClick: () => callGameApi('/api/game/thuymac/train', { mode: 'array' })
+                      onClick: () => callGameApi('/api/game/thuymac/train', { mode: 'array', durationMinutes: meditationDurationMinutes })
                     },
                     {
                       label: 'Luyện Đan Phòng',
@@ -813,7 +851,7 @@ export default function TuLuyenPage() {
                     </div>
                     <div className="w-full max-w-sm space-y-2.5">
                       <div className="text-center font-bold text-sm text-[#1f2e3a]">
-                        Tu Sĩ • {currentRealm.name} • Thọ Nguyên {tm.age}/{tm.maxAge} năm
+                        Tu Sĩ • {currentRealm.name} • {realmProgress.stageName} {realmProgress.star} sao • Thọ Nguyên {tm.age}/{tm.maxAge} năm
                       </div>
                       <div>
                         <div className="flex justify-between text-[11px] font-bold text-[#1a4d4c] mb-1">
@@ -1167,6 +1205,9 @@ export default function TuLuyenPage() {
                         >
                           {currentRealm.name}
                         </h2>
+                        <p className="text-sm font-bold text-[#1a4d4c] mt-1">
+                          {realmProgress.stageName} • {realmProgress.star} sao
+                        </p>
                         <div className="max-w-md mx-auto mt-2.5">
                           <div className="h-4 rounded-full bg-[#e0d9c8]/95 border border-[#c8bfaa] overflow-hidden relative shadow-sm">
                             <div
@@ -1175,16 +1216,56 @@ export default function TuLuyenPage() {
                             />
                             <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-[#1f2e3a]">
                               Linh Lực: {(user?.exp || 0).toLocaleString('vi-VN')} /{' '}
-                              {nextRealm ? nextRealm.expRequired.toLocaleString('vi-VN') : 'MAX'}
+                              {nextRealm && !realmProgress.isPeak ? nextSubrealmExp.toLocaleString('vi-VN') : 'MAX'}
                             </span>
                           </div>
                           {nextRealm && (
                             <p className="text-xs text-[#3b4e5a] font-medium mt-1.5">
-                              Đột phá <strong>{nextRealm.name}</strong> cần {reqItems.linhThach || 0} Linh Thạch, {reqItems.danDuoc || 0} Đan Dược
-                              {reqItems.doKiepPhu ? `, ${reqItems.doKiepPhu} Độ Kiếp Phù` : ''}.
+                              {realmProgress.isPeak ? (
+                                <>Độ kiếp lên <strong>{nextRealm.name}</strong> cần {reqItems.linhThach || 0} Linh Thạch, {reqItems.danDuoc || 0} Đan Dược
+                                  {reqItems.doKiepPhu ? `, ${reqItems.doKiepPhu} Độ Kiếp Phù` : ''}.</>
+                              ) : (
+                                <>Tiểu cảnh giới kế tiếp: <strong>{realmProgress.nextStageName} {realmProgress.nextStar} sao</strong>. Đủ Linh Lực để đột phá.</>
+                              )}
                             </p>
                           )}
                         </div>
+                      </div>
+
+                      <div className="max-w-2xl mx-auto rounded-2xl bg-[#faf7f0]/95 border border-[#cfc4ab] p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <span className="text-xs font-bold text-[#1f2e3a]">Thời gian bế quan:</span>
+                          {[10, 15, 50, 60].map((minutes) => (
+                            <button
+                              key={minutes}
+                              type="button"
+                              disabled={busy || Boolean(meditationSession)}
+                              onClick={() => setMeditationDurationMinutes(minutes)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold border disabled:opacity-45 ${
+                                meditationDurationMinutes === minutes
+                                  ? 'bg-[#1a4d4c] text-white border-[#1a4d4c]'
+                                  : 'bg-white text-[#1f2e3a] border-[#cfc4ab]'
+                              }`}
+                            >
+                              {minutes === 60 ? '1 giờ' : `${minutes} phút`}
+                            </button>
+                          ))}
+                        </div>
+                        {meditationSession && (
+                          <div className="space-y-1">
+                            <div className="flex justify-between text-[11px] font-bold text-[#1a4d4c]">
+                              <span>Đang bế quan trực tuyến</span>
+                              <span>Còn {formatCountdown(meditationRemaining)}</span>
+                            </div>
+                            <div className="h-2 rounded-full bg-[#dfd8c7] overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-[#1a4d4c] to-[#c4933b] transition-all"
+                                style={{ width: `${Math.min(100, (meditationElapsed / meditationSession.durationSeconds) * 100)}%` }}
+                              />
+                            </div>
+                            <p className="text-[10px] text-[#5e7180] text-center">Bế quan chỉ tiến triển khi ứng dụng đang kết nối.</p>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center justify-center gap-4 pt-1">
@@ -1198,23 +1279,23 @@ export default function TuLuyenPage() {
 
                         <motion.button
                           whileTap={{ scale: 0.94 }}
-                          onClick={() => callGameApi('/api/game/thuymac/train', { mode: 'normal' })}
-                          disabled={busy}
+                          onClick={() => callGameApi('/api/game/thuymac/train', { mode: 'normal', durationMinutes: meditationDurationMinutes })}
+                          disabled={busy || Boolean(meditationSession)}
                           className="w-28 h-28 rounded-full bg-gradient-to-b from-[#faf7f0] to-[#dfd9c7] border-4 border-[#1a4d4c] shadow-xl flex flex-col items-center justify-center hover:border-[#c4933b] transition cursor-pointer"
                         >
-                          <span className="text-xs font-bold text-[#1a4d4c]">Bế Quan</span>
-                          <span className="text-[11px] text-[#5e7180]">+1 Năm Tu Vi</span>
-                          <span className="text-[10px] font-bold text-[#2f6f5e] mt-0.5">Miễn Phí</span>
+                          <span className="text-xs font-bold text-[#1a4d4c]">{meditationSession ? 'Đang Bế Quan' : 'Bế Quan'}</span>
+                          <span className="text-[11px] text-[#5e7180]">{meditationSession ? `Còn ${formatCountdown(meditationRemaining)}` : `${meditationDurationMinutes === 60 ? '1 giờ' : `${meditationDurationMinutes} phút`}`}</span>
+                          <span className="text-[10px] font-bold text-[#2f6f5e] mt-0.5">{meditationSession ? 'Chờ hoàn tất' : 'Chỉ tính khi online'}</span>
                         </motion.button>
 
                         <motion.button
                           whileTap={{ scale: 0.94 }}
-                          onClick={() => callGameApi('/api/game/thuymac/train', { mode: 'array' })}
-                          disabled={busy || linhThach < 10}
+                          onClick={() => callGameApi('/api/game/thuymac/train', { mode: 'array', durationMinutes: meditationDurationMinutes })}
+                          disabled={busy || linhThach < 10 || Boolean(meditationSession)}
                           className="w-28 h-28 rounded-full bg-gradient-to-b from-[#fdf6e2] to-[#ead8ad] border-4 border-[#c4933b] shadow-xl flex flex-col items-center justify-center disabled:opacity-45 cursor-pointer"
                         >
                           <span className="text-xs font-bold text-[#8f6310]">Tụ Linh Trận</span>
-                          <span className="text-[11px] text-[#5e420b]">x3 Tốc Độ</span>
+                          <span className="text-[11px] text-[#5e420b]">x3 Tu Vi • {meditationDurationMinutes === 60 ? '1 giờ' : `${meditationDurationMinutes} phút`}</span>
                           <span className="text-[10px] font-bold text-[#a63d2d] mt-0.5">10 Linh Thạch</span>
                         </motion.button>
 
@@ -1227,7 +1308,7 @@ export default function TuLuyenPage() {
                               : 'bg-[#d5cfc0]/95 text-[#78848c] cursor-not-allowed'
                           }`}
                         >
-                          ⚡ Độ Kiếp Phi Thăng
+                          {realmProgress.isPeak ? '⚡ Độ Kiếp Phi Thăng' : `✨ Đột phá ${realmProgress.nextStageName} ${realmProgress.nextStar} sao`}
                         </button>
                       </div>
                     </div>
@@ -1677,18 +1758,21 @@ export default function TuLuyenPage() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h2 className="text-3xl font-bold text-[#1f2e3a]" style={{ fontFamily: "'Charm', cursive" }}>
-                          Bí Cảnh Trảm Yêu Vương — Thập Nhất Đại Cổ Boss Thủy Mặc
+                          Bí Cảnh Trảm Yêu Vương — Nhị Thập Nhất Đại Cổ Boss Thủy Mặc
                         </h2>
                         <p className="text-xs text-[#5e7180]">
-                          Khiêu chiến <strong>Hắc Long Họa Cổ</strong> cùng 10 Yêu Vương cổ trang tách nền (Nghệ Thuật &amp; Văn Nhân • Thần Thú &amp; Cổ Vật • Tà Dị &amp; Hư Không)!
+                          Đánh bại từng Yêu Vương theo thứ tự để mở khóa bí cảnh kế tiếp.
                         </p>
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {bosses.map((b) => (
+                      {bosses.map((b) => {
+                        const unlocked = isBossUnlocked(bosses, user, b.id);
+                        const defeated = Array.isArray(user?.defeatedBossIds) && user.defeatedBossIds.includes(b.id);
+                        return (
                         <div
                           key={b.id}
-                          className="rounded-2xl overflow-hidden bg-[#faf7f0] border border-[#cfc4ab] shadow-sm flex flex-col justify-between"
+                          className={`rounded-2xl overflow-hidden bg-[#faf7f0] border border-[#cfc4ab] shadow-sm flex flex-col justify-between ${unlocked ? '' : 'opacity-70'}`}
                         >
                           <div>
                             <div className="h-44 bg-gradient-to-b from-[#e4dfd0] via-[#efeae0] to-[#f7f4ec] relative overflow-hidden flex items-center justify-center p-2">
@@ -1723,15 +1807,21 @@ export default function TuLuyenPage() {
                             <button
                               onClick={() => {
                                 if (!requireLogin()) return;
+                                if (!isBossUnlocked(bosses, user, b.id)) {
+                                  showToast('Hãy đánh bại boss đứng trước để mở khóa bí cảnh này.', 'error');
+                                  return;
+                                }
                                 setActiveBoss(b);
                               }}
-                              className="w-full py-2.5 rounded-xl bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] text-xs font-bold shadow cursor-pointer"
+                              disabled={!unlocked}
+                              className="w-full py-2.5 rounded-xl bg-[#a63d2d] hover:bg-[#8d3224] text-[#faf7f0] text-xs font-bold shadow cursor-pointer disabled:bg-slate-500 disabled:cursor-not-allowed"
                             >
-                              ⚔️ Tiến Vào Đấu Trường Bát Quái
+                              {defeated ? '✅ Đã đánh bại - khiêu chiến lại' : unlocked ? '⚔️ Tiến Vào Đấu Trường Bát Quái' : '🔒 Đánh bại boss trước để mở khóa'}
                             </button>
                           </div>
                         </div>
-                      ))}
+                      );
+                      })}
                     </div>
                   </div>
                 )}

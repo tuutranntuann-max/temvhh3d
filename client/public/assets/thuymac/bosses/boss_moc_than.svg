@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 320">
+  <defs><radialGradient id="forest"><stop stop-color="#bbf7d0" stop-opacity=".8"/><stop offset="1" stop-color="#166534" stop-opacity="0"/></radialGradient><linearGradient id="bark" x2="1" y2="1"><stop stop-color="#a16207"/><stop offset="1" stop-color="#422006"/></linearGradient></defs>
+  <circle cx="128" cy="145" r="120" fill="url(#forest)"/>
+  <path d="M123 245c-9-43-13-83-4-123L73 84l-28 5 8-31 37 1 32 30-5-46-25-24 35 11 6 44 34-32 31 7-16 23-44 27 18 49-4 97z" fill="url(#bark)" stroke="#365314" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m74 94-36 32-5 29 20-2 26-36m94-24 38 29 5 29-20-2-29-36M97 125l-22 40 14 16 25-35m47-24 22 40-14 16-25-35" fill="none" stroke="#65a30d" stroke-width="12" stroke-linecap="round"/>
+  <path d="M118 140q10-15 20 0v30q-10 16-20 0z" fill="#facc15" stroke="#fef08a" stroke-width="3"/>
+  <path d="M90 194q38 15 76 0m-64 27q24 12 48 0" fill="none" stroke="#84cc16" stroke-width="5"/>
+  <g fill="#4ade80"><circle cx="52" cy="64" r="7"/><circle cx="201" cy="60" r="6"/><circle cx="70" cy="224" r="5"/><circle cx="191" cy="252" r="7"/></g>
+</svg>

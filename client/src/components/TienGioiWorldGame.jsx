@@ -144,6 +144,12 @@ const NPCS = [
 ];
 
 const CANH_GIO = ['Giờ Tý · Đêm Tinh Hà', 'Giờ Mão · Bình Minh Vân Hải', 'Giờ Ngọ · Linh Khí Cực Thịnh', 'Giờ Dậu · Hoàng Hôn Tử Khí'];
+const DEFAULT_HERB_PLOTS = ['Tử Linh Thảo', 'Hoàng Tinh Sâm', 'Băng Tâm Liên', 'Huyết Ngọc Chi'].map((name, index) => ({
+  id: `plot_${index + 1}`,
+  name,
+  plantedAt: null,
+  readyAt: null
+}));
 
 export default function TienGioiWorldGame({ onEnterBossArena, onOpenSkinShop }) {
   const { user, setUser, gameConfig, showToast, setAuthModalOpen, refreshContent } = useApp();
@@ -163,14 +169,41 @@ export default function TienGioiWorldGame({ onEnterBossArena, onOpenSkinShop }) 
   const [timeIdx, setTimeIdx] = useState(3);
 
   // Linh Điền & Đan Lò State
-  const [herbPlots, setHerbPlots] = useState([
-    { id: 1, name: 'Tử Linh Thảo', stage: 'ready' },
-    { id: 2, name: 'Hoàng Tinh Sâm', stage: 'empty' },
-    { id: 3, name: 'Băng Tâm Liên', stage: 'ready' },
-    { id: 4, name: 'Huyết Ngọc Chi', stage: 'empty' }
-  ]);
-  const [herbCount, setHerbCount] = useState(2);
+  const [gardenLoading, setGardenLoading] = useState(false);
   const [smelting, setSmelting] = useState(false);
+  const [gardenNow, setGardenNow] = useState(Date.now());
+  const herbGarden = user?.herbGarden || { herbs: 0, plots: DEFAULT_HERB_PLOTS };
+  const herbCount = Number(herbGarden.herbs) || 0;
+  const herbPlots = (Array.isArray(herbGarden.plots) ? herbGarden.plots : DEFAULT_HERB_PLOTS).map((plot) => {
+    const readyAt = plot.readyAt ? new Date(plot.readyAt).getTime() : 0;
+    return {
+      ...plot,
+      stage: !plot.plantedAt ? 'empty' : readyAt <= gardenNow ? 'ready' : 'growing',
+      minutesRemaining: Math.max(0, Math.ceil((readyAt - gardenNow) / 60000))
+    };
+  });
+
+  useEffect(() => {
+    if (activeMiniGame !== 'dancac' || !user?.id) return undefined;
+    let active = true;
+    setGardenLoading(true);
+    apiFetch('/api/game/herb-garden')
+      .then((res) => {
+        if (!active) return;
+        setUser(res.user);
+      })
+      .catch((error) => {
+        if (active) showToast(error.message, 'error');
+      })
+      .finally(() => {
+        if (active) setGardenLoading(false);
+      });
+    const timer = setInterval(() => setGardenNow(Date.now()), 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [activeMiniGame, user?.id, setUser, showToast]);
 
   // Fishing Mini-Game State
   const [fishState, setFishState] = useState('idle'); // 'idle' | 'waiting' | 'bite'
@@ -1104,54 +1137,45 @@ export default function TienGioiWorldGame({ onEnterBossArena, onOpenSkinShop }) 
   // Linh Điền & Đan Lò Actions
   const handlePlotClick = async (plot) => {
     if (!user) return setAuthModalOpen(true);
-    if (plot.stage === 'empty') {
-      setHerbPlots((prev) =>
-        prev.map((p) => (p.id === plot.id ? { ...p, stage: 'growing' } : p))
-      );
-      setTimeout(() => {
-        setHerbPlots((prev) =>
-          prev.map((p) => (p.id === plot.id ? { ...p, stage: 'ready' } : p))
-        );
-      }, 3000);
-      showToast(`🌱 Đã gieo hạt ${plot.name}! Chờ 3 giây linh khí thúc chín...`);
-    } else if (plot.stage === 'ready') {
-      setHerbPlots((prev) =>
-        prev.map((p) => (p.id === plot.id ? { ...p, stage: 'empty' } : p))
-      );
-      setHerbCount((c) => c + 1);
-      try {
-        const res = await apiFetch('/api/game/world-activity', {
-          method: 'POST',
-          body: JSON.stringify({ activity: 'herb' })
-        });
-        setUser(res.user);
-        showToast(res.message);
-      } catch {}
+    if (plot.stage === 'growing') {
+      return showToast(`🌱 ${plot.name} còn khoảng ${plot.minutesRemaining} phút nữa mới chín.`, 'error');
+    }
+
+    setGardenLoading(true);
+    try {
+      const action = plot.stage === 'empty' ? 'plant' : 'harvest';
+      const res = await apiFetch(`/api/game/herb-garden/${action}`, {
+        method: 'POST',
+        body: JSON.stringify({ plotId: plot.id })
+      });
+      setUser(res.user);
+      showToast(res.message);
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      setGardenLoading(false);
     }
   };
 
   const handleSmeltPill = async () => {
     if (!user) return setAuthModalOpen(true);
-    if (herbCount < 1) {
-      return showToast('Cần thu hoạch ít nhất 1 Linh Thảo ở vườn bên cạnh để luyện đan!', 'error');
+    if (herbCount < 3) {
+      return showToast('Cần 3 Linh Thảo để luyện một viên Đan Dược.', 'error');
     }
     setSmelting(true);
-    setHerbCount((c) => c - 1);
-    setTimeout(async () => {
-      try {
-        const res = await apiFetch('/api/game/world-activity', {
-          method: 'POST',
-          body: JSON.stringify({ activity: 'alchemy' })
-        });
-        setUser(res.user);
-        confetti({ particleCount: 55, spread: 60 });
-        showToast(res.message);
-      } catch (err) {
-        showToast(err.message, 'error');
-      } finally {
-        setSmelting(false);
-      }
-    }, 1100);
+    try {
+      const res = await apiFetch('/api/game/herb-garden/brew', {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      setUser(res.user);
+      confetti({ particleCount: 55, spread: 60 });
+      showToast(res.message);
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      setSmelting(false);
+    }
   };
 
   // Fishing Actions
@@ -1556,21 +1580,22 @@ export default function TienGioiWorldGame({ onEnterBossArena, onOpenSkinShop }) 
                 <button
                   key={pl.id}
                   onClick={() => handlePlotClick(pl)}
+                  disabled={gardenLoading || smelting || pl.stage === 'growing'}
                   className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
                     pl.stage === 'ready'
                       ? 'bg-emerald-500/15 border-emerald-400 text-white'
                       : pl.stage === 'growing'
                       ? 'bg-amber-500/10 border-amber-500/40 text-amber-200'
                       : 'bg-[#1b2228] border-white/10 text-gray-400'
-                  }`}
+                  } disabled:cursor-not-allowed disabled:opacity-70`}
                 >
                   <p className="text-xs font-extrabold">{pl.name}</p>
                   <p className="text-[11px] mt-1">
                     {pl.stage === 'ready'
                       ? '✨ Đã chín — Bấm thu hoạch!'
                       : pl.stage === 'growing'
-                      ? '⏳ Đang hấp thu linh khí...'
-                      : '🌱 Ô đất trống — Bấm gieo hạt'}
+                      ? `⏳ Còn khoảng ${pl.minutesRemaining} phút`
+                      : '🌱 Ô đất trống — Gieo hạt (10 Linh Thạch)'}
                   </p>
                 </button>
               ))}
@@ -1580,13 +1605,14 @@ export default function TienGioiWorldGame({ onEnterBossArena, onOpenSkinShop }) 
               <div>
                 <p className="text-xs font-bold text-amber-300">🔥 Đan Lò Tam Muội Chân Hỏa</p>
                 <p className="text-[11px] text-gray-400">
-                  Linh thảo trong túi: <strong className="text-emerald-300">{herbCount} cây</strong> (1 cây = 1 mẻ Đan Dược)
+                  Linh Thảo: <strong className="text-emerald-300">{herbCount}</strong> • 3 Linh Thảo luyện 1 Đan Dược
                 </p>
+                <p className="text-[11px] text-amber-200/80 mt-1">Mỗi lần gieo chín sau 10 phút, kể cả khi offline.</p>
               </div>
               <button
-                disabled={smelting}
+                disabled={smelting || gardenLoading || herbCount < 3}
                 onClick={handleSmeltPill}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-[#111216] text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-[#111216] text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Flame className="w-4 h-4" />
                 {smelting ? 'Đang Luyện...' : 'Khai Lò Luyện Đan'}

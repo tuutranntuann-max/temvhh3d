@@ -4,10 +4,34 @@ dns.setDefaultResultOrder('ipv4first');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+function loadServerEnv() {
+  const envPath = path.join(__dirname, '.env');
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const match = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/i);
+    if (!match) continue;
+    const key = match[1];
+    if (process.env[key] !== undefined) continue;
+    process.env[key] = match[2].replace(/^['"]|['"]$/g, '');
+  }
+}
+loadServerEnv();
+
 const crypto = require('crypto');
 const multer = require('multer');
 const nodemailer = require('nodemailer');
 const REALMS = require('./data/realms');
+const { ensureRealmProgress } = require('./data/realmProgression');
+const { isValidMeditationDuration, recordMeditationHeartbeat } = require('./data/meditation');
+const { recordBossDefeat } = require('./data/bossProgression');
+const { parseGeminiCardMove } = require('./data/cardBot');
+const {
+  ensureHerbGarden,
+  plantHerb,
+  harvestHerb,
+  brewHerbPill
+} = require('./data/herbGarden');
 const { loadDb, saveDb } = require('./data/store');
 const { hashPassword, verifyPassword, signToken, verifyToken } = require('./utils/auth');
 const {
@@ -93,11 +117,16 @@ const WISDOM_TRIAL_QUESTIONS = [
   }
 ];
 
-const UPLOADS_DIR = path.join(__dirname, 'uploads');
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
-const STORY_AUDIO_DIR = path.join(__dirname, 'data', 'story-audio');
+const DATA_DIR = process.env.TEMV_DATA_DIR
+  ? path.resolve(process.env.TEMV_DATA_DIR)
+  : path.join(__dirname, 'data');
+const UPLOADS_DIR = process.env.TEMV_UPLOADS_DIR
+  ? path.resolve(process.env.TEMV_UPLOADS_DIR)
+  : process.env.TEMV_DATA_DIR
+    ? path.join(DATA_DIR, 'uploads')
+    : path.join(__dirname, 'uploads');
+const STORY_AUDIO_DIR = path.join(DATA_DIR, 'story-audio');
+if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 if (!fs.existsSync(STORY_AUDIO_DIR)) fs.mkdirSync(STORY_AUDIO_DIR, { recursive: true });
 const storyAudioGenerations = new Map();
 const storyAudioLocks = new Map();
@@ -125,24 +154,10 @@ const paymentQrUpload = multer({
   }
 });
 
-function loadServerEnv() {
-  const envPath = path.join(__dirname, '.env');
-  if (!fs.existsSync(envPath)) return;
-  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
-  for (const line of lines) {
-    const match = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/i);
-    if (!match) continue;
-    const key = match[1];
-    if (process.env[key] !== undefined) continue;
-    process.env[key] = match[2].replace(/^['"]|['"]$/g, '');
-  }
-}
-loadServerEnv();
-
 let GEMINI_BASE_URL = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
 let GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 let GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const AI_CONNECTION_STATUS_PATH = path.join(__dirname, 'data', 'ai-connection-status.json');
+const AI_CONNECTION_STATUS_PATH = path.join(DATA_DIR, 'ai-connection-status.json');
 
 // Helpers
 function isUserVipActive(user) {
@@ -701,6 +716,10 @@ function sanitizeUser(user) {
   if (!user) return null;
   const db = loadDb();
   const thuyMac = ensureThuyMacState(user);
+  const realmProgress = ensureRealmProgress(user, REALMS);
+  ensureHerbGarden(user);
+  if (!user.gender) user.gender = 'male';
+  if (!Array.isArray(user.defeatedBossIds)) user.defeatedBossIds = [];
   const { passwordHash, ...rest } = user;
   const realm = REALMS[user.realmId] || REALMS[0];
   const nextRealm = REALMS[user.realmId + 1] || null;
@@ -745,6 +764,7 @@ function sanitizeUser(user) {
     aiTokenBalance: getAiTokenSummary(user),
     realm,
     nextRealm,
+    realmProgress,
     combatPower: computeUserPower(user, db)
   };
 }
@@ -1158,6 +1178,10 @@ function findUserByIdentifier(users, rawIdentifier) {
 
 app.post('/api/auth/register', (req, res) => {
   const { username, password, displayName, email, phone, avatar } = req.body || {};
+  const gender = String(req.body?.gender || 'male').trim().toLowerCase();
+  if (!['male', 'female'].includes(gender)) {
+    return res.status(400).json({ error: 'Giới tính nhân vật không hợp lệ.' });
+  }
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPhone = String(phone || '').trim().replace(/\s+/g, '');
   const cleanUsername = String(username || cleanEmail).trim().toLowerCase();
@@ -1202,7 +1226,11 @@ app.post('/api/auth/register', (req, res) => {
     vipTier: 'none',
     vipExpiresAt: null,
     realmId: 0,
+    realmProgressVersion: 1,
+    realmSubrealmIndex: 0,
     exp: 0,
+    gender,
+    defeatedBossIds: [],
     items: { linhThach: 20, danDuoc: 1, doKiepPhu: 0 },
     ownedSkins: ['skin_default'],
     equippedSkin: 'skin_default',
@@ -1295,8 +1323,16 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 });
 
 app.put('/api/auth/profile', requireAuth, (req, res) => {
-  const { displayName, avatar, coverImage, email, phone, bio, bgmName, bgmUrl, bgmArtist, bgmCover, sectName, titleBanner } = req.body || {};
-  if (displayName !== undefined) req.user.displayName = displayName.trim();
+  const { displayName, avatar, coverImage, email, phone, bio, bgmName, bgmUrl, bgmArtist, bgmCover, sectName, titleBanner, gender } = req.body || {};
+  let normalizedGender;
+  if (gender !== undefined) {
+    normalizedGender = String(gender).trim().toLowerCase();
+    if (!['male', 'female'].includes(normalizedGender)) {
+      return res.status(400).json({ error: 'Giới tính không hợp lệ.' });
+    }
+  }
+  if (displayName !== undefined) req.user.displayName = String(displayName).trim();
+  if (normalizedGender) req.user.gender = normalizedGender;
   if (avatar !== undefined) req.user.avatar = avatar;
   if (coverImage !== undefined) req.user.coverImage = String(coverImage || '').trim();
   if (email !== undefined && email.trim()) req.user.email = email.trim().toLowerCase();
@@ -3618,21 +3654,126 @@ app.post('/api/game/wisdom-trial/submit', requireAuth, (req, res) => {
   });
 });
 
-app.post('/api/game/meditate', requireAuth, (req, res) => {
-  const mult = getVipMultiplier(req.user);
-  const expGain = Math.round((25 + req.user.realmId * 12) * mult);
-  const linhThachGain = 0;
-  const bonusPill = Math.random() < 0.2 ? 1 : 0;
+function beginMeditation(req, res, { kind, mode = 'normal', durationMinutes = 10 }) {
+  const duration = Number(durationMinutes);
+  if (!isValidMeditationDuration(duration)) {
+    return res.status(400).json({ error: 'Thời gian bế quan chỉ được chọn 10, 15, 50 phút hoặc 1 giờ.' });
+  }
+  if (req.user.meditationSession) {
+    return res.status(409).json({ error: 'Đạo hữu đang trong một lần bế quan. Hoàn tất hoặc hủy lần đó trước.' });
+  }
 
-  req.user.exp += expGain;
-  req.user.items.danDuoc += bonusPill;
-  req.user.questCounts.meditate = (req.user.questCounts.meditate || 0) + 1;
+  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+  if (kind === 'thuymac' && mode === 'array' && (req.user.items.linhThach || 0) < 10) {
+    return res.status(400).json({ error: `Cần 10 Linh Thạch để kích hoạt Tụ Linh Trận! Hiện có ${req.user.items.linhThach || 0} Linh Thạch.` });
+  }
+  if (kind === 'thuymac' && mode === 'array') req.user.items.linhThach -= 10;
+
+  req.user.meditationSession = {
+    id: `med_${crypto.randomUUID()}`,
+    kind,
+    mode,
+    durationMinutes: duration,
+    durationSeconds: duration * 60,
+    elapsedSeconds: 0,
+    lastHeartbeatAt: Date.now()
+  };
   saveDb();
-
-  res.json({
+  return res.json({
     user: sanitizeUser(req.user),
-    reward: { exp: expGain, linhThach: linhThachGain, danDuoc: bonusPill },
-    message: `Nhập định chu thiên hoàn tất! +${expGain} Tu Vi, +${linhThachGain} Linh Thạch${bonusPill ? ', +1 Đan Dược!' : '!'}`
+    message: `Bế quan ${duration === 60 ? '1 giờ' : `${duration} phút`} đã bắt đầu. Thời gian chỉ trôi khi đạo hữu đang trực tuyến.`
+  });
+}
+
+app.post('/api/game/meditate', requireAuth, (req, res) => {
+  const action = String(req.body?.action || 'start');
+  if (action === 'start') {
+    return beginMeditation(req, res, {
+      kind: 'classic',
+      durationMinutes: req.body?.durationMinutes || 10
+    });
+  }
+
+  const session = req.user.meditationSession;
+  if (!session) return res.status(400).json({ error: 'Không có lần bế quan nào đang diễn ra.' });
+  if (req.body?.sessionId && req.body.sessionId !== session.id) {
+    return res.status(409).json({ error: 'Lần bế quan đã thay đổi. Hãy tải lại trạng thái nhân vật.' });
+  }
+
+  if (action === 'heartbeat') {
+    const completed = recordMeditationHeartbeat(session);
+    saveDb();
+    return res.json({
+      user: sanitizeUser(req.user),
+      completed
+    });
+  }
+
+  if (action !== 'claim') return res.status(400).json({ error: 'Thao tác bế quan không hợp lệ.' });
+  if (session.elapsedSeconds < session.durationSeconds) {
+    return res.status(400).json({ error: 'Thời gian bế quan chưa hoàn tất.' });
+  }
+
+  let expGain = 0;
+  let linhThachGain = 0;
+  let danDuocGain = 0;
+  let reincarnated = false;
+  const vipMultiplier = getVipMultiplier(req.user);
+  if (session.kind === 'thuymac') {
+    const tm = ensureThuyMacState(req.user);
+    const techSpeedBonus = tm.techniques.reduce((sum, id) => {
+      const technique = THUY_MAC_TECHNIQUES.find((item) => item.id === id);
+      return sum + (technique ? technique.expBonusPct : 0);
+    }, 0);
+    const baseExp = 35 + (tm.stats.ngoTinh || 12) * 3 + (req.user.realmId || 0) * 18;
+    const modeMultiplier = session.mode === 'array' ? 3 : 1;
+    expGain = Math.round(
+      baseExp *
+      (1 + techSpeedBonus / 100) *
+      vipMultiplier *
+      (session.durationMinutes / 10) *
+      modeMultiplier
+    );
+    tm.age = (Number(tm.age) || 18) + 1;
+    if (tm.age >= tm.maxAge) {
+      tm.reincarnations = (tm.reincarnations || 0) + 1;
+      tm.age = 18;
+      tm.stats.ngoTinh += 2;
+      tm.stats.tamCanh += 2;
+      reincarnated = true;
+      appendThuyMacLog(req.user, 'milestone', `Đại hạn đã tới! Đạo hữu chuyển thế trọng tu lần thứ ${tm.reincarnations} (giữ nguyên Cảnh Giới & Tu Vi, +2 Ngộ Tính, +2 Tâm Cảnh).`);
+    }
+
+    const luckChance = Math.min(0.45, 0.16 + (tm.stats.khiVan || 12) * 0.005);
+    if (Math.random() < luckChance) {
+      linhThachGain = session.mode === 'array' ? crypto.randomInt(2, 6) : crypto.randomInt(1, 3);
+      req.user.items.linhThach = (req.user.items.linhThach || 0) + linhThachGain;
+    }
+    if (Math.random() < 0.25) {
+      const keys = ['canCot', 'ngoTinh', 'khiVan', 'tamCanh'];
+      const picked = keys[crypto.randomInt(0, keys.length)];
+      tm.stats[picked] = (tm.stats[picked] || 12) + 1;
+    }
+    appendThuyMacLog(
+      req.user,
+      session.mode === 'array' ? 'array' : 'train',
+      `Bế quan ${session.durationMinutes} phút${session.mode === 'array' ? ' trong Tụ Linh Trận' : ''}. Thu hoạch +${expGain} Tu Vi${linhThachGain ? `, +${linhThachGain} Linh Thạch` : ''}.`
+    );
+  } else {
+    expGain = Math.round((25 + req.user.realmId * 12) * vipMultiplier * (session.durationMinutes / 10));
+    danDuocGain = Math.random() < 0.2 ? 1 : 0;
+    req.user.items.danDuoc = (req.user.items.danDuoc || 0) + danDuocGain;
+    req.user.questCounts = req.user.questCounts || {};
+    req.user.questCounts.meditate = (req.user.questCounts.meditate || 0) + 1;
+  }
+
+  req.user.exp = (Number(req.user.exp) || 0) + expGain;
+  delete req.user.meditationSession;
+  saveDb();
+  return res.json({
+    user: sanitizeUser(req.user),
+    rewards: { exp: expGain, linhThach: linhThachGain, danDuoc: danDuocGain, reincarnated },
+    message: `Bế quan hoàn tất! +${expGain} Tu Vi${linhThachGain ? `, +${linhThachGain} Linh Thạch` : ''}${danDuocGain ? ', +1 Đan Dược' : ''}${reincarnated ? ', chuyển thế thành công' : ''}.`
   });
 });
 
@@ -3653,33 +3794,50 @@ app.post('/api/game/use-pill', requireAuth, (req, res) => {
 });
 
 app.post('/api/game/breakthrough', requireAuth, (req, res) => {
-  const currentRealm = REALMS[req.user.realmId];
+  const realmProgress = ensureRealmProgress(req.user, REALMS);
   const nextRealm = REALMS[req.user.realmId + 1];
 
   if (!nextRealm) {
-    return res.status(400).json({ error: 'Đạo hữu đã đạt tới Đạp Thiên Cảnh tối thượng, siêu thoát vạn giới!' });
+    return res.status(400).json({ error: 'Đạo hữu đã đạt tới Đế Hư Không tối thượng!' });
   }
 
-  if (req.user.exp < currentRealm.expRequired) {
-    return res.status(400).json({
-      error: `Tu vi chưa đủ viên mãn! Cần ${currentRealm.expRequired} Tu Vi (hiện có ${req.user.exp}).`
+  if (!realmProgress.isPeak) {
+    const expRequired = realmProgress.nextExpRequired;
+    if (req.user.exp < expRequired) {
+      return res.status(400).json({
+        error: `Tu vi chưa đủ đột phá tiểu cảnh giới! Cần ${expRequired} Tu Vi (hiện có ${req.user.exp}).`
+      });
+    }
+
+    req.user.exp -= expRequired;
+    req.user.realmSubrealmIndex += 1;
+    saveDb();
+    const updatedProgress = ensureRealmProgress(req.user, REALMS);
+    return res.json({
+      success: true,
+      realmProgress: updatedProgress,
+      user: sanitizeUser(req.user),
+      message: `Đột phá thành công ${updatedProgress.stageName}, ${updatedProgress.star} sao!`
     });
   }
 
-  const reqItems = currentRealm.itemsRequired;
+  const reqItems = nextRealm.itemsRequired || {};
+  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
   if (
-    req.user.items.danDuoc < reqItems.danDuoc ||
-    req.user.items.doKiepPhu < reqItems.doKiepPhu
+    (req.user.items.linhThach || 0) < (reqItems.linhThach || 0) ||
+    (req.user.items.danDuoc || 0) < (reqItems.danDuoc || 0) ||
+    (req.user.items.doKiepPhu || 0) < (reqItems.doKiepPhu || 0)
   ) {
     return res.status(400).json({
       error: `Thiếu vật phẩm Độ Kiếp! Cần ${reqItems.linhThach} Linh Thạch, ${reqItems.danDuoc} Đan Dược, ${reqItems.doKiepPhu} Độ Kiếp Phù.`
     });
   }
 
-  req.user.exp -= currentRealm.expRequired;
-  req.user.items.danDuoc -= reqItems.danDuoc;
-  req.user.items.doKiepPhu -= reqItems.doKiepPhu;
+  req.user.items.linhThach -= reqItems.linhThach || 0;
+  req.user.items.danDuoc -= reqItems.danDuoc || 0;
+  req.user.items.doKiepPhu -= reqItems.doKiepPhu || 0;
   req.user.realmId += 1;
+  req.user.realmSubrealmIndex = 0;
 
   const db = loadDb();
   db.notifications.unshift({
@@ -3792,6 +3950,92 @@ app.post('/api/game/checkin', requireAuth, (req, res) => {
   });
 });
 
+const cardBotRequestTimes = new Map();
+
+app.post('/api/game/card-bot', requireAuth, async (req, res) => {
+  if (!isValidGeminiApiKey(GEMINI_API_KEY)) {
+    return res.status(503).json({ error: 'AI Gemini chưa được cấu hình trên máy chủ.' });
+  }
+
+  const now = Date.now();
+  const recentRequests = (cardBotRequestTimes.get(req.user.id) || []).filter((timestamp) => now - timestamp < 60000);
+  if (recentRequests.length >= 30) {
+    return res.status(429).json({ error: 'AI đánh bài đang được gọi quá nhanh. Vui lòng chờ một phút rồi thử lại.' });
+  }
+  recentRequests.push(now);
+  cardBotRequestTimes.set(req.user.id, recentRequests);
+  if (cardBotRequestTimes.size > 5000) {
+    for (const [userId, timestamps] of cardBotRequestTimes) {
+      if (!timestamps.some((timestamp) => now - timestamp < 60000)) cardBotRequestTimes.delete(userId);
+    }
+  }
+
+  const mode = String(req.body?.mode || '');
+  const hand = Array.isArray(req.body?.hand) ? req.body.hand.slice(0, 13) : [];
+  if (!['tlmn', 'tlmb', 'samloc'].includes(mode) || hand.length === 0) {
+    return res.status(400).json({ error: 'Trạng thái ván bài không hợp lệ.' });
+  }
+
+  const safeHand = hand.map((card) => ({
+    id: String(card?.id || '').slice(0, 32),
+    rank: String(card?.rank || '').slice(0, 3),
+    suit: String(card?.suit || '').slice(0, 12),
+    val: Number(card?.val) || 0
+  }));
+  if (safeHand.some((card) => !card.id || card.val < 3 || card.val > 15) ||
+      new Set(safeHand.map((card) => card.id)).size !== safeHand.length) {
+    return res.status(400).json({ error: 'Danh sách bài trên tay không hợp lệ.' });
+  }
+
+  const combo = req.body?.tableCombo;
+  const safeCombo = combo && typeof combo === 'object'
+    ? {
+        type: String(combo.type || '').slice(0, 24),
+        label: String(combo.label || '').slice(0, 60),
+        high: Number(combo.high) || 0,
+        cards: Array.isArray(combo.cards)
+          ? combo.cards.slice(0, 5).map((card) => ({
+              rank: String(card?.rank || '').slice(0, 3),
+              suit: String(card?.suit || '').slice(0, 12),
+              val: Number(card?.val) || 0
+            }))
+          : []
+      }
+    : null;
+  const prompt = `Bạn là đối thủ chơi bài ${mode === 'samloc' ? 'Sâm Lốc' : mode === 'tlmb' ? 'Tiến Lên Miền Bắc' : 'Tiến Lên Miền Nam'}.
+Chọn nước đi chiến thuật từ đúng các lá trong hand. Nếu tableCombo là null thì phải mở lượt bằng bài hợp lệ; nếu không có cách chặn hợp lệ thì được bỏ lượt.
+Ưu tiên nước đi hợp luật, giữ lại lá lớn và bộ mạnh khi có thể. Luật chi tiết sẽ được kiểm tra lại bởi trò chơi.
+Trả duy nhất JSON: {"pass":boolean,"cardIds":["id"],"reason":"ngắn gọn"}.
+Khi pass=true, cardIds phải là mảng rỗng. Không bịa id.
+hand=${JSON.stringify(safeHand)}
+tableCombo=${JSON.stringify(safeCombo)}`;
+
+  try {
+    const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.25 }
+      }),
+      signal: AbortSignal.timeout(10000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      console.error(`Gemini card bot failed (HTTP ${response.status}):`, payload?.error?.message || 'No provider details.');
+      return res.status(502).json({ error: 'Gemini chưa thể chọn nước đi lúc này.' });
+    }
+
+    const text = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('\n') || '';
+    const move = parseGeminiCardMove(text, safeHand);
+    return res.json(move);
+  } catch (error) {
+    console.error('Gemini card bot request failed:', error.name);
+    return res.status(502).json({ error: 'Không thể nhận nước đi từ Gemini; hãy dùng bot thường hoặc thử lại.' });
+  }
+});
+
 app.post('/api/game/dothach', requireAuth, (_req, res) => {
   return res.status(400).json({ error: 'Đã tắt hệ thống cắt Nguyên Thạch để Linh Thạch chỉ dùng mở khóa xem phim.' });
   const roll = Math.random();
@@ -3816,7 +4060,10 @@ app.post('/api/game/dothach', requireAuth, (_req, res) => {
 });
 
 app.post('/api/game/world-activity', requireAuth, (req, res) => {
-  const { activity } = req.body; // 'fishing' | 'alchemy' | 'herb' | 'bell' | 'hotspring'
+  const { activity } = req.body; // 'fishing' | 'bell' | 'hotspring'
+  if (activity === 'herb' || activity === 'alchemy') {
+    return res.status(400).json({ error: 'Hãy dùng giao diện Linh Điền và Đan Lò để gieo, thu hoạch hoặc luyện đan.' });
+  }
   const mult = getVipMultiplier(req.user);
   let expGain = 0;
   let stoneGain = 0;
@@ -3832,14 +4079,6 @@ app.post('/api/game/world-activity', requireAuth, (req, res) => {
     msg = rare
       ? `🎣 Câu trúng Thái Cổ Kim Long Ngư! +${expGain} Tu Vi, +${stoneGain} Tinh Thạch, +1 Độ Kiếp Phù!`
       : `🐟 Câu được Thanh Ngọc Linh Ngư! +${expGain} Tu Vi, +${stoneGain} Tinh Thạch!`;
-  } else if (activity === 'alchemy') {
-    pillGain = Math.random() < 0.35 ? 2 : 1;
-    expGain = Math.round(55 * mult);
-    msg = `🔥 Khai lò luyện đan thành công! Thu hoạch +${pillGain} Đan Dược & +${expGain} Tu Vi!`;
-  } else if (activity === 'herb') {
-    stoneGain = Math.round(28 * mult);
-    expGain = Math.round(35 * mult);
-    msg = `🌿 Thu hoạch Linh Thảo ngàn năm tại Linh Điền! +${stoneGain} Tinh Thạch, +${expGain} Tu Vi!`;
   } else if (activity === 'bell') {
     expGain = Math.round(65 * mult);
     msg = `🔔 Tiếng Đại Hồng Chung Thái Hư Điện vang vọng cửu thiên! Đạo tâm thông suốt +${expGain} Tu Vi!`;
@@ -3861,23 +4100,87 @@ app.post('/api/game/world-activity', requireAuth, (req, res) => {
   });
 });
 
+app.get('/api/game/herb-garden', requireAuth, (req, res) => {
+  const garden = ensureHerbGarden(req.user);
+  saveDb();
+  return res.json({ user: sanitizeUser(req.user), garden });
+});
+
+app.post('/api/game/herb-garden/plant', requireAuth, (req, res) => {
+  const result = plantHerb(req.user, String(req.body?.plotId || ''));
+  if (result.error) return res.status(400).json({ error: result.error });
+
+  saveDb();
+  return res.json({
+    user: sanitizeUser(req.user),
+    garden: result.garden,
+    plantingCost: result.plantingCost,
+    readyAt: result.readyAt,
+    message: 'Đã gieo Linh Thảo, cây sẽ chín sau 10 phút kể cả khi đạo hữu offline.'
+  });
+});
+
+app.post('/api/game/herb-garden/harvest', requireAuth, (req, res) => {
+  const result = harvestHerb(req.user, String(req.body?.plotId || ''));
+  if (result.error) return res.status(400).json({ error: result.error });
+
+  saveDb();
+  return res.json({
+    user: sanitizeUser(req.user),
+    garden: result.garden,
+    herbs: result.herbs,
+    message: `Thu hoạch thành công +${result.herbs} Linh Thảo.`
+  });
+});
+
+app.post('/api/game/herb-garden/brew', requireAuth, (req, res) => {
+  const result = brewHerbPill(req.user);
+  if (result.error) return res.status(400).json({ error: result.error });
+
+  saveDb();
+  return res.json({
+    user: sanitizeUser(req.user),
+    garden: result.garden,
+    danDuoc: result.danDuoc,
+    message: `Luyện đan thành công: dùng ${result.herbsUsed} Linh Thảo nhận +${result.danDuoc} Đan Dược.`
+  });
+});
+
 app.post('/api/game/boss/victory', requireAuth, (req, res) => {
   const { bossId } = req.body;
   const db = loadDb();
   const boss = db.bosses.find((b) => b.id === bossId);
   if (!boss) return res.status(404).json({ error: 'Không tìm thấy Yêu Vương này!' });
 
+  const victory = recordBossDefeat(db.bosses, req.user, bossId);
+  if (victory.status === 'locked') {
+    return res.status(403).json({
+      error: `Hãy đánh bại ${victory.nextBoss?.name || 'Yêu Vương trước'} trước khi khiêu chiến boss này.`
+    });
+  }
+  if (victory.status === 'already_defeated') {
+    return res.json({
+      user: sanitizeUser(req.user),
+      rewards: { exp: 0, linhThach: 0, danDuoc: 0, doKiepPhu: 0 },
+      alreadyDefeated: true,
+      message: `Đạo hữu đã trảm diệt [${boss.name}] trước đó.`
+    });
+  }
+
   const mult = getVipMultiplier(req.user);
   const rewards = {
     exp: Math.round(boss.rewards.exp * mult),
-    linhThach: 0,
-    danDuoc: boss.rewards.danDuoc,
-    doKiepPhu: boss.rewards.doKiepPhu
+    linhThach: Number(boss.rewards?.linhThach) || 0,
+    danDuoc: Number(boss.rewards?.danDuoc) || 0,
+    doKiepPhu: Number(boss.rewards?.doKiepPhu) || 0
   };
 
-  req.user.exp += rewards.exp;
-  req.user.items.danDuoc += rewards.danDuoc;
-  req.user.items.doKiepPhu += rewards.doKiepPhu;
+  req.user.exp = (Number(req.user.exp) || 0) + rewards.exp;
+  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+  req.user.items.linhThach = (Number(req.user.items.linhThach) || 0) + rewards.linhThach;
+  req.user.items.danDuoc = (Number(req.user.items.danDuoc) || 0) + rewards.danDuoc;
+  req.user.items.doKiepPhu = (Number(req.user.items.doKiepPhu) || 0) + rewards.doKiepPhu;
+  req.user.questCounts = req.user.questCounts || {};
   req.user.questCounts.boss = (req.user.questCounts.boss || 0) + 1;
   saveDb();
 
@@ -3891,68 +4194,13 @@ app.post('/api/game/boss/victory', requireAuth, (req, res) => {
 // ==================== THỦY MẶC TIÊN ĐỒ (TA MÔ PHỎNG TU TIÊN) ====================
 app.post('/api/game/thuymac/train', requireAuth, (req, res) => {
   const mode = String(req.body?.mode || 'normal');
-  const tm = ensureThuyMacState(req.user);
-  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
-
-  const cost = mode === 'array' ? 10 : 0;
-  if (cost > 0 && (req.user.items.linhThach || 0) < cost) {
-    return res.status(400).json({ error: `Cần ${cost} Linh Thạch để kích hoạt Tụ Linh Trận! Hiện có ${req.user.items.linhThach || 0} Linh Thạch.` });
+  if (!['normal', 'array'].includes(mode)) {
+    return res.status(400).json({ error: 'Phương thức bế quan không hợp lệ.' });
   }
-  if (cost > 0) {
-    req.user.items.linhThach -= cost;
-  }
-
-  tm.age = (Number(tm.age) || 18) + 1;
-  let reincarnated = false;
-  if (tm.age >= tm.maxAge) {
-    tm.reincarnations = (tm.reincarnations || 0) + 1;
-    tm.age = 18;
-    tm.stats.ngoTinh += 2;
-    tm.stats.tamCanh += 2;
-    reincarnated = true;
-    appendThuyMacLog(req.user, 'milestone', `Đại hạn đã tới! Đạo hữu vận chuyển Luân Hồi Ấn, chuyển thế trọng tu lần thứ ${tm.reincarnations} (giữ nguyên Cảnh Giới & Tu Vi, +2 Ngộ Tính, +2 Tâm Cảnh).`);
-  }
-
-  const techSpeedBonus = tm.techniques.reduce((sum, id) => {
-    const t = THUY_MAC_TECHNIQUES.find((item) => item.id === id);
-    return sum + (t ? t.expBonusPct : 0);
-  }, 0);
-
-  const mult = getVipMultiplier(req.user);
-  const baseExp = 35 + (tm.stats.ngoTinh || 12) * 3 + (req.user.realmId || 0) * 18;
-  const modeMult = mode === 'array' ? 3 : 1;
-  const expGain = Math.round(baseExp * (1 + techSpeedBonus / 100) * mult * modeMult);
-
-  req.user.exp = (Number(req.user.exp) || 0) + expGain;
-
-  let stoneDrop = 0;
-  const luckChance = Math.min(0.45, 0.16 + (tm.stats.khiVan || 12) * 0.005);
-  if (Math.random() < luckChance) {
-    stoneDrop = mode === 'array' ? crypto.randomInt(2, 6) : crypto.randomInt(1, 3);
-    req.user.items.linhThach = (req.user.items.linhThach || 0) + stoneDrop;
-  }
-
-  const statRoll = Math.random();
-  let statMsg = '';
-  if (statRoll < 0.25) {
-    const keys = ['canCot', 'ngoTinh', 'khiVan', 'tamCanh'];
-    const labels = { canCot: 'Căn Cốt', ngoTinh: 'Ngộ Tính', khiVan: 'Khí Vận', tamCanh: 'Tâm Cảnh' };
-    const picked = keys[crypto.randomInt(0, keys.length)];
-    tm.stats[picked] = (tm.stats[picked] || 12) + 1;
-    statMsg = `, lĩnh ngộ +1 ${labels[picked]}`;
-  }
-
-  const logText = mode === 'array'
-    ? `Dùng 10 Linh Thạch bày Tụ Linh Trận bế quan 1 năm, linh khí cuồn cuộn! Thu hoạch +${expGain} Tu Vi${stoneDrop ? `, kết tinh +${stoneDrop} Linh Thạch` : ''}${statMsg}.`
-    : `Tĩnh tọa thổ nạp 1 năm giữa sơn thủy, tâm như chỉ thủy. Thu hoạch +${expGain} Tu Vi${stoneDrop ? `, nhặt được +${stoneDrop} Linh Thạch` : ''}${statMsg}.`;
-
-  appendThuyMacLog(req.user, mode === 'array' ? 'array' : 'train', logText);
-  saveDb();
-
-  res.json({
-    user: sanitizeUser(req.user),
-    rewards: { exp: expGain, linhThach: stoneDrop, reincarnated },
-    message: logText
+  return beginMeditation(req, res, {
+    kind: 'thuymac',
+    mode,
+    durationMinutes: req.body?.durationMinutes || 10
   });
 });
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 320">
+  <defs><radialGradient id="steel"><stop stop-color="#e0e7ff" stop-opacity=".9"/><stop offset="1" stop-color="#4338ca" stop-opacity="0"/></radialGradient><linearGradient id="armor" x2="0" y2="1"><stop stop-color="#f8fafc"/><stop offset="1" stop-color="#64748b"/></linearGradient></defs>
+  <circle cx="128" cy="145" r="120" fill="url(#steel)"/>
+  <g fill="none" stroke="#a5b4fc" stroke-width="4"><path d="M34 89 76 40m146 49-42-49M28 181l50-18m150 18-50-18M50 260l44-48m112 48-44-48"/></g>
+  <path d="m128 49 36 38-15 35 17 78-38 45-38-45 17-78-15-35z" fill="url(#armor)" stroke="#334155" stroke-width="5"/>
+  <path d="m128 38-17 35 17 15 17-15zm-28 87 28 18 28-18m-45 30 17 17 17-17m-47 40 30-18 30 18" fill="#818cf8" stroke="#312e81" stroke-width="4"/>
+  <path d="M128 136v67m-20-61 20 14 20-14" stroke="#e0f2fe" stroke-width="6"/>
+  <path d="m128 8-7 21 7 9 7-9zm96 73-20 4-3 11 11 3zm-192 0 20 4 3 11-11 3z" fill="#f8fafc" stroke="#4f46e5" stroke-width="3"/>
+  <g fill="#c7d2fe"><circle cx="59" cy="132" r="4"/><circle cx="199" cy="133" r="4"/><circle cx="74" cy="226" r="3"/><circle cx="185" cy="228" r="3"/></g>
+</svg>

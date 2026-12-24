@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 320">
+  <defs><radialGradient id="aura"><stop stop-color="#fef3c7" stop-opacity=".9"/><stop offset="1" stop-color="#d97706" stop-opacity="0"/></radialGradient><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fde68a"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs>
+  <circle cx="128" cy="148" r="120" fill="url(#aura)"/>
+  <g fill="none" stroke="#fbbf24" stroke-width="4"><circle cx="128" cy="129" r="87"/><circle cx="128" cy="129" r="70" stroke-dasharray="5 8"/></g>
+  <path d="M128 68 166 94l-9 49 25 57-54 43-54-43 25-57-9-49z" fill="url(#gold)" stroke="#78350f" stroke-width="5"/>
+  <path d="M83 108 54 85l7 45 26 18m86-40 29-23-7 45-26 18" fill="#f59e0b" stroke="#78350f" stroke-width="4"/>
+  <path d="M96 124q15-13 28 0v30q-14 19-28 0zm64 0q-15-13-28 0v30q14 19 28 0" fill="#7c2d12"/>
+  <path d="m111 183 17 16 17-16-17 7z" fill="#fff7ed"/>
+  <path d="M87 214h82m-66 16h50" stroke="#fef3c7" stroke-width="5"/>
+  <path d="m128 39 9 17-9 17-9-17zm-73 75 13 9-13 9-13-9zm146 0 13 9-13 9-13-9z" fill="#fff7ed"/>
+</svg>

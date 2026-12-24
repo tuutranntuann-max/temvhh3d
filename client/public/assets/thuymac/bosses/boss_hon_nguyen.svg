@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 320">
+  <defs><radialGradient id="chaos"><stop stop-color="#f0abfc" stop-opacity=".8"/><stop offset="1" stop-color="#4c1d95" stop-opacity="0"/></radialGradient><linearGradient id="wyrm" x2="0" y2="1"><stop stop-color="#fef08a"/><stop offset=".48" stop-color="#a855f7"/><stop offset="1" stop-color="#312e81"/></linearGradient></defs>
+  <circle cx="128" cy="150" r="124" fill="url(#chaos)"/>
+  <path d="M44 195c-17-45 20-67 52-40 20 17 41 18 58-2 18-21-11-43-38-29-26 13-50-2-36-29 12-22 51-33 81-15 38 23 43 68 12 99-26 26-68 25-90 3-19-20-45-8-39 17 6 24 39 29 57 15 18-13 44 1 37 23-11 36-73 42-108 14-21-17-30-37-26-56z" fill="none" stroke="url(#wyrm)" stroke-width="27" stroke-linecap="round"/>
+  <circle cx="128" cy="148" r="24" fill="#111827" stroke="#fef08a" stroke-width="5"/>
+  <path d="m117 148 11-12 11 12-11 12z" fill="#fef08a"/>
+  <path d="M128 30v45m-98 77 48 3m130-3 48-3M128 241v48" stroke="#e879f9" stroke-width="4" stroke-dasharray="7 7"/>
+  <g fill="#fef08a"><circle cx="57" cy="66" r="4"/><circle cx="202" cy="79" r="3"/><circle cx="54" cy="258" r="3"/><circle cx="211" cy="231" r="4"/></g>
+</svg>

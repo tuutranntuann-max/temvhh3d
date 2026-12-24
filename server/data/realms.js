@@ -29,7 +29,23 @@ const REALMS = [
   { id: 22, step: 3, stepName: 'Bước 3: Đại Năng', name: 'Bán Bộ Đạp Thiên', power: 50000000, expRequired: 1000000, itemsRequired: { linhThach: 0, danDuoc: 4000, doKiepPhu: 500 }, color: '#e11d48' },
 
   // Bước 4: Tứ Bộ Đạp Thiên (siêu thoát)
-  { id: 23, step: 4, stepName: 'Bước 4: Tứ Bộ Đạp Thiên (Siêu Thoát)', name: 'Đạp Thiên Cảnh', power: 99999999, expRequired: 0, itemsRequired: { linhThach: 0, danDuoc: 0, doKiepPhu: 0 }, color: '#ffffff' }
+  { id: 23, step: 4, stepName: 'Bước 4: Tứ Bộ Đạp Thiên', name: 'Đạp Thiên Cảnh', power: 99999999, expRequired: 0, itemsRequired: { linhThach: 0, danDuoc: 0, doKiepPhu: 0 }, color: '#ffffff' },
+
+  // Bước 5: Thân Linh - Thần Linh
+  { id: 24, step: 5, stepName: 'Bước 5: Thân Linh - Thần Linh', name: 'Bán Bộ Thân Linh', power: 150000000, expRequired: 1500000, itemsRequired: { linhThach: 0, danDuoc: 5000, doKiepPhu: 800 }, color: '#67e8f9' },
+  { id: 25, step: 5, stepName: 'Bước 5: Thân Linh - Thần Linh', name: 'Thần Linh', power: 230000000, expRequired: 2400000, itemsRequired: { linhThach: 0, danDuoc: 6200, doKiepPhu: 950 }, color: '#22d3ee' },
+
+  // Bước 6: Nhân Thân Hư Không
+  { id: 26, step: 6, stepName: 'Bước 6: Nhân Thân Hư Không', name: 'Nhân Thân Hư Không', power: 350000000, expRequired: 3800000, itemsRequired: { linhThach: 0, danDuoc: 7800, doKiepPhu: 1200 }, color: '#818cf8' },
+  { id: 27, step: 6, stepName: 'Bước 6: Nhân Thân Hư Không', name: 'Bán Bộ Nhân Thân Vô Thực', power: 520000000, expRequired: 6000000, itemsRequired: { linhThach: 0, danDuoc: 9800, doKiepPhu: 1500 }, color: '#a78bfa' },
+
+  // Bước 7: Hóa Thần - Đế Thần Thế Giới
+  { id: 28, step: 7, stepName: 'Bước 7: Hóa Thần - Đế Thần Thế Giới', name: 'Hóa Thần', power: 780000000, expRequired: 9500000, itemsRequired: { linhThach: 0, danDuoc: 12500, doKiepPhu: 1900 }, color: '#c084fc' },
+  { id: 29, step: 7, stepName: 'Bước 7: Hóa Thần - Đế Thần Thế Giới', name: 'Đế Thần Thế Giới', power: 1150000000, expRequired: 15000000, itemsRequired: { linhThach: 0, danDuoc: 16000, doKiepPhu: 2400 }, color: '#f0abfc' },
+
+  // Bước 8: Hóa Đế - Đế Hư Không
+  { id: 30, step: 8, stepName: 'Bước 8: Hóa Đế - Đế Hư Không', name: 'Hóa Đế', power: 1700000000, expRequired: 24000000, itemsRequired: { linhThach: 0, danDuoc: 21000, doKiepPhu: 3200 }, color: '#f9a8d4' },
+  { id: 31, step: 8, stepName: 'Bước 8: Hóa Đế - Đế Hư Không', name: 'Đế Hư Không', power: 2500000000, expRequired: 0, itemsRequired: { linhThach: 0, danDuoc: 28000, doKiepPhu: 4200 }, color: '#fef08a' }
 ];
 
 module.exports = REALMS;

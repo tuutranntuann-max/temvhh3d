@@ -144,6 +144,51 @@ export function AppProvider({ children }) {
     refreshContent();
   }, [fetchMe, refreshContent]);
 
+  useEffect(() => {
+    const sessionId = user?.meditationSession?.id;
+    if (!user?.id || !sessionId) return undefined;
+
+    let active = true;
+    let reportedFailure = false;
+    let requestInFlight = false;
+    const heartbeat = async () => {
+      if (requestInFlight || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+      requestInFlight = true;
+      try {
+        const progress = await apiFetch('/api/game/meditate', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'heartbeat', sessionId })
+        });
+        if (!active) return;
+        if (progress.user) setUser(progress.user);
+        if (progress.completed) {
+          const result = await apiFetch('/api/game/meditate', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'claim', sessionId })
+          });
+          if (!active) return;
+          if (result.user) setUser(result.user);
+          if (result.message) showToast(result.message);
+        }
+      } catch (error) {
+        if (!reportedFailure) {
+          reportedFailure = true;
+          console.error('Meditation heartbeat failed:', error);
+          showToast('Không thể cập nhật thời gian bế quan. Hãy kiểm tra kết nối mạng.', 'error');
+        }
+      } finally {
+        requestInFlight = false;
+      }
+    };
+
+    heartbeat();
+    const interval = setInterval(heartbeat, 10000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [user?.id, user?.meditationSession?.id, setUser, showToast]);
+
   const login = async (username, password, otpCode) => {
     const res = await apiFetch('/api/auth/login', {
       method: 'POST',

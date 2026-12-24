@@ -1,13 +1,44 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { createInitialDb, SKINS, BOSSES } = require('./seedData');
 const { hashPassword } = require('../utils/auth');
 
-const DB_PATH = path.join(__dirname, 'database.json');
+const DATA_DIR = process.env.TEMV_DATA_DIR
+  ? path.resolve(process.env.TEMV_DATA_DIR)
+  : __dirname;
+const DB_PATH = process.env.TEMV_DATABASE_PATH
+  ? path.resolve(process.env.TEMV_DATABASE_PATH)
+  : path.join(DATA_DIR, 'database.json');
+const DB_BACKUP_PATH = `${DB_PATH}.bak`;
 const REAL_ADMIN_EMAIL = 'tuutranntuann@gmail.com';
 const REAL_ADMIN_PHONE = '0335823036';
 
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+
 let db = null;
+
+function readDatabase(filePath) {
+  const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.users)) {
+    throw new Error(`Database file has an invalid structure: ${filePath}`);
+  }
+  return parsed;
+}
+
+function recoverDatabase() {
+  if (!fs.existsSync(DB_BACKUP_PATH)) return null;
+
+  const backupDb = readDatabase(DB_BACKUP_PATH);
+  if (fs.existsSync(DB_PATH)) {
+    const corruptPath = `${DB_PATH}.corrupt-${Date.now()}`;
+    fs.renameSync(DB_PATH, corruptPath);
+    console.error(`Primary database is invalid; preserved it at ${corruptPath}.`);
+  }
+  fs.copyFileSync(DB_BACKUP_PATH, DB_PATH);
+  console.warn('Restored database.json from the last known-good backup.');
+  return backupDb;
+}
 
 function ensureRealAccountsOnly(targetDb) {
   if (!targetDb || !Array.isArray(targetDb.users)) return false;
@@ -127,68 +158,97 @@ function loadDb() {
   if (db) return db;
   if (fs.existsSync(DB_PATH)) {
     try {
-      const raw = fs.readFileSync(DB_PATH, 'utf8');
-      db = JSON.parse(raw);
-      let changed = ensureRealAccountsOnly(db);
-      // Sync skin Linh Thạch prices and latest 11 ink-wash bosses from seedData
-      if (Array.isArray(SKINS) && SKINS.length) {
-        const currentSkins = Array.isArray(db.skins) ? db.skins : [];
-        let skinChanged = currentSkins.length !== SKINS.length;
-        const mergedSkins = SKINS.map((seedSkin) => {
-          const prev = currentSkins.find((s) => s.id === seedSkin.id) || {};
-          if (prev.priceLinhThach !== seedSkin.priceLinhThach || prev.currency !== seedSkin.currency) {
-            skinChanged = true;
-          }
-          return { ...prev, ...seedSkin };
-        });
-        if (skinChanged) {
-          db.skins = mergedSkins;
-          changed = true;
-        }
+      db = readDatabase(DB_PATH);
+    } catch (primaryError) {
+      try {
+        db = recoverDatabase();
+      } catch (backupError) {
+        throw new Error(
+          `Unable to load the database or its backup. No data was replaced. Primary: ${primaryError.message}. Backup: ${backupError.message}`
+        );
       }
-      if (Array.isArray(BOSSES) && BOSSES.length) {
-        const hasAllNewBosses =
-          Array.isArray(db.bosses) &&
-          db.bosses.length === BOSSES.length &&
-          BOSSES.every((b, i) => db.bosses[i]?.id === b.id && db.bosses[i]?.image === b.image);
-        if (!hasAllNewBosses) {
-          db.bosses = JSON.parse(JSON.stringify(BOSSES));
-          changed = true;
-        }
+      if (!db) {
+        throw new Error(`Unable to load the database. No data was replaced: ${primaryError.message}`);
       }
-      for (const story of db.stories || []) {
-        if (story.type !== 'comic') continue;
-        const cleanChapters = (story.chapters || []).filter((chapter) => {
-          const pages = Array.isArray(chapter.pages) ? chapter.pages : [];
-          if (pages.length > 0) return true;
-          const invalidText = /(?:Chapter\s+609|Chapter\s+608)[\s\S]*Chapter\s+607|Đăng nhập bằng tài khoản Google|Đăng nhập bằng Google|Sign in with Google|accounts\.google\.com/i.test(chapter.content || '');
-          return !invalidText;
-        });
-        if (cleanChapters.length !== (story.chapters || []).length) {
-          story.chapters = cleanChapters;
-          changed = true;
-        }
-        if (Array.isArray(story.genres) && story.genres.includes('Truyện Chữ')) {
-          story.genres = [...new Set([...story.genres.filter((genre) => genre !== 'Truyện Chữ'), 'Truyện Tranh'])];
-          changed = true;
-        }
-      }
-      if (changed) saveDb();
-      return db;
-    } catch (err) {
-      console.error('Failed to read database.json, recreating initial db:', err);
     }
+  } else if (fs.existsSync(DB_BACKUP_PATH)) {
+    try {
+      db = recoverDatabase();
+    } catch (err) {
+      throw new Error(`Database is missing and its backup is invalid. No new database was created: ${err.message}`);
+    }
+  } else {
+    db = createInitialDb();
+    saveDb();
+    return db;
   }
-  db = createInitialDb();
-  saveDb();
-  return db;
+
+  try {
+    let changed = ensureRealAccountsOnly(db);
+    // Sync seed catalog changes while preserving entries created by administrators.
+    if (Array.isArray(SKINS) && SKINS.length) {
+      const currentSkins = Array.isArray(db.skins) ? db.skins : [];
+      let skinChanged = currentSkins.length !== SKINS.length;
+      const mergedSkins = SKINS.map((seedSkin) => {
+        const prev = currentSkins.find((s) => s.id === seedSkin.id) || {};
+        if (prev.priceLinhThach !== seedSkin.priceLinhThach || prev.currency !== seedSkin.currency) {
+          skinChanged = true;
+        }
+        return { ...prev, ...seedSkin };
+      });
+      if (skinChanged) {
+        db.skins = mergedSkins;
+        changed = true;
+      }
+    }
+    if (Array.isArray(BOSSES) && BOSSES.length) {
+      const currentBosses = Array.isArray(db.bosses) ? db.bosses : [];
+      const seededIds = new Set(BOSSES.map((boss) => boss.id));
+      const currentById = new Map(currentBosses.map((boss) => [boss.id, boss]));
+      const mergedBosses = [
+        ...BOSSES.map((seedBoss) => ({ ...currentById.get(seedBoss.id), ...seedBoss })),
+        ...currentBosses.filter((boss) => !seededIds.has(boss.id))
+      ];
+      if (JSON.stringify(currentBosses) !== JSON.stringify(mergedBosses)) {
+        db.bosses = mergedBosses;
+        changed = true;
+      }
+    }
+    for (const story of db.stories || []) {
+      if (story.type !== 'comic') continue;
+      const cleanChapters = (story.chapters || []).filter((chapter) => {
+        const pages = Array.isArray(chapter.pages) ? chapter.pages : [];
+        if (pages.length > 0) return true;
+        const invalidText = /(?:Chapter\s+609|Chapter\s+608)[\s\S]*Chapter\s+607|Đăng nhập bằng tài khoản Google|Đăng nhập bằng Google|Sign in with Google|accounts\.google\.com/i.test(chapter.content || '');
+        return !invalidText;
+      });
+      if (cleanChapters.length !== (story.chapters || []).length) {
+        story.chapters = cleanChapters;
+        changed = true;
+      }
+      if (Array.isArray(story.genres) && story.genres.includes('Truyện Chữ')) {
+        story.genres = [...new Set([...story.genres.filter((genre) => genre !== 'Truyện Chữ'), 'Truyện Tranh'])];
+        changed = true;
+      }
+    }
+    if (changed) saveDb();
+    return db;
+  } catch (err) {
+    db = null;
+    throw err;
+  }
 }
 
 function saveDb() {
   if (!db) return;
-  const tmpPath = DB_PATH + '.tmp';
-  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tmpPath, DB_PATH);
+  const tmpPath = `${DB_PATH}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), { encoding: 'utf8', flag: 'wx' });
+    if (fs.existsSync(DB_PATH)) fs.copyFileSync(DB_PATH, DB_BACKUP_PATH);
+    fs.renameSync(tmpPath, DB_PATH);
+  } finally {
+    if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+  }
 }
 
 module.exports = { loadDb, saveDb };

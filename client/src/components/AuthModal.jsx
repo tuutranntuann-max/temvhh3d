@@ -26,6 +26,7 @@ export default function AuthModal() {
   const [phone, setPhone] = useState('');
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [gender, setGender] = useState('male');
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpHint, setOtpHint] = useState(null);
@@ -154,24 +155,31 @@ export default function AuthModal() {
     }
   };
 
-  const handleSaveCustomNameAfterOAuth = async (e) => {
-    e.preventDefault();
-    const nextName = customName.trim();
-    if (nextName && oauthUser && nextName !== oauthUser.displayName) {
-      try {
-        const res = await apiFetch('/api/auth/profile', {
-          method: 'PUT',
-          body: JSON.stringify({ displayName: nextName })
-        });
-        if (res?.user) setUser(res.user);
-        showToast(`Đã đổi tên hiển thị thành "${nextName}"!`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+  const saveOAuthProfile = async (name) => {
+    if (!oauthUser) return;
+    const profile = { gender };
+    const nextName = String(name || '').trim();
+    if (nextName && nextName !== oauthUser.displayName) profile.displayName = nextName;
+
+    try {
+      const res = await apiFetch('/api/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify(profile)
+      });
+      if (res?.user) setUser(res.user);
+      if (profile.displayName) showToast(`Đã đổi tên hiển thị thành "${profile.displayName}"!`);
+    } catch (err) {
+      showToast(err.message, 'error');
+      return;
     }
     setMode('login');
     setOauthUser(null);
     setAuthModalOpen(false);
+  };
+
+  const handleSaveCustomNameAfterOAuth = async (e) => {
+    e.preventDefault();
+    await saveOAuthProfile(customName);
   };
 
   const getOtpTarget = () => {
@@ -255,7 +263,8 @@ export default function AuthModal() {
           password,
           otpCode: otpCode.trim(),
           displayName: displayName.trim() || cleanUsername.split('@')[0],
-          avatar: selectedAvatar || avatars[0]
+          avatar: selectedAvatar || avatars[0],
+          gender
         });
       }
       setOtpCode('');
@@ -392,16 +401,31 @@ export default function AuthModal() {
                 className="w-full px-4 py-2.5 rounded-xl bg-[#111216] border border-emerald-400/40 focus:border-emerald-400 outline-none text-sm text-white text-center font-bold"
               />
               <div className="flex gap-2">
+                {[
+                  { value: 'male', label: 'Nam' },
+                  { value: 'female', label: 'Nữ' }
+                ].map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setGender(option.value)}
+                    className={`flex-1 rounded-xl border py-2.5 text-xs font-bold cursor-pointer ${
+                      gender === option.value
+                        ? 'border-emerald-400 bg-emerald-500/15 text-emerald-200'
+                        : 'border-white/10 bg-white/5 text-gray-400'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode('login');
-                    setOauthUser(null);
-                    setAuthModalOpen(false);
-                  }}
+                  onClick={() => saveOAuthProfile(oauthUser.displayName)}
                   className="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-gray-200 cursor-pointer"
                 >
-                  Giữ Tên Hiện Tại
+                  Giữ Tên & Vào Web
                 </button>
                 <button
                   type="submit"
@@ -549,6 +573,19 @@ export default function AuthModal() {
                         placeholder="Tên đạo hữu"
                         className="w-full px-4 py-2.5 rounded-xl bg-[#111216] border border-[#2a2d38] focus:border-amber-400 outline-none text-sm text-white"
                       />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-gray-300 mb-1">Giới tính nhân vật *</label>
+                      <select
+                        required
+                        value={gender}
+                        onChange={(e) => setGender(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl bg-[#111216] border border-[#2a2d38] focus:border-amber-400 outline-none text-sm text-white"
+                      >
+                        <option value="male">Nam</option>
+                        <option value="female">Nữ</option>
+                      </select>
                     </div>
 
                     <div>

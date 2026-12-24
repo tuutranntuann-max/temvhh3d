@@ -23,7 +23,7 @@ const MAP_LIMIT = 42;
 const WORLD_ZONES = [
   { id: 'plaza', title: 'Vân Khê Quảng Trường', subtitle: 'Tụ khí và nghỉ chân', x: 0, z: 0, color: '#67e8f9', icon: '✦', activity: 'meditate' },
   { id: 'temple', title: 'Thái Hư Đại Điện', subtitle: 'Thỉnh chuông nhận phúc lành', x: -18, z: -13, color: '#fbbf24', icon: '鐘', activity: 'bell' },
-  { id: 'garden', title: 'Linh Điền', subtitle: 'Thu hoạch linh thảo', x: 20, z: -13, color: '#86efac', icon: '草', activity: 'herb' },
+  { id: 'garden', title: 'Linh Điền', subtitle: 'Gieo trồng và luyện đan', x: 20, z: -13, color: '#86efac', icon: '草', activity: 'garden' },
   { id: 'lake', title: 'Hồ Nguyệt Quang', subtitle: 'Câu cá lấy linh thưởng', x: -20, z: 18, color: '#7dd3fc', icon: '漁', activity: 'fishing' },
   { id: 'portal', title: 'Vạn Cổ Bí Cảnh', subtitle: 'Tiến vào khiêu chiến yêu vương', x: 21, z: 18, color: '#fb7185', icon: '門', activity: 'boss' },
   { id: 'cave', title: 'Động Phủ Tu Luyện', subtitle: 'Tĩnh tâm tăng tiến tu vi', x: 0, z: -29, color: '#c4b5fd', icon: '洞', activity: 'meditate' }
@@ -649,6 +649,11 @@ export default function ImmersiveCultivationWorld({ onOpenTab }) {
     }
     if (zone.activity === 'boss') {
       onOpenTab?.('boss');
+      return;
+    }
+    if (zone.activity === 'garden') {
+      if (onOpenTab) onOpenTab('garden');
+      else showToast('Mở Linh Điền trong Tiên Giới để gieo trồng và luyện đan.');
       return;
     }
     if (zone.activity === 'meditate' && zone.id === 'cave') {

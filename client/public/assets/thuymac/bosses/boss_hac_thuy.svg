@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 320">
+  <defs><radialGradient id="deep"><stop stop-color="#67e8f9" stop-opacity=".7"/><stop offset="1" stop-color="#172554" stop-opacity="0"/></radialGradient><linearGradient id="whale" x2="0" y2="1"><stop stop-color="#1e40af"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs>
+  <circle cx="128" cy="153" r="123" fill="url(#deep)"/>
+  <path d="M39 170c14-55 67-84 123-65 30 10 48 32 54 62l28 22-32 5c-19 34-56 53-96 43-50-12-79-39-77-67z" fill="url(#whale)" stroke="#67e8f9" stroke-width="5"/>
+  <path d="m215 166 32-34-4 36 8 29-37-15m-84-75 7-32 21 31m-60 45-34-29 16 44" fill="#0e7490" stroke="#a5f3fc" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M79 152q43-28 91-4m-84 40q47 28 97 1" fill="none" stroke="#38bdf8" stroke-width="4" stroke-dasharray="4 10"/>
+  <circle cx="179" cy="148" r="8" fill="#fef08a"/><circle cx="179" cy="148" r="3" fill="#0f172a"/>
+  <ellipse cx="112" cy="165" rx="24" ry="34" fill="#020617" opacity=".8"/>
+  <g fill="#cffafe"><circle cx="54" cy="72" r="3"/><circle cx="201" cy="73" r="4"/><circle cx="67" cy="248" r="3"/><circle cx="216" cy="236" r="3"/></g>
+</svg>

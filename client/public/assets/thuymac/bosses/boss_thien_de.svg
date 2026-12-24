@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 320">
+  <defs><radialGradient id="void"><stop stop-color="#e9d5ff" stop-opacity=".8"/><stop offset="1" stop-color="#581c87" stop-opacity="0"/></radialGradient><linearGradient id="robe" x2="1" y2="1"><stop stop-color="#7e22ce"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs>
+  <circle cx="128" cy="148" r="122" fill="url(#void)"/>
+  <path d="M78 83 63 47l34 19 31-30 31 30 34-19-15 36 21 41-20 101-51 36-51-36-20-101z" fill="url(#robe)" stroke="#c084fc" stroke-width="5"/>
+  <path d="m97 66 31-30 31 30-11 23h-40z" fill="#facc15" stroke="#92400e" stroke-width="4"/>
+  <path d="M101 111q27-21 54 0v45q-27 23-54 0z" fill="#f8fafc" stroke="#c4b5fd" stroke-width="4"/>
+  <path d="m114 132 14 9 14-9m-14-21v58" fill="none" stroke="#312e81" stroke-width="4"/>
+  <path d="m106 174 22 36 22-36m-44 29 22 41 22-41" fill="none" stroke="#f9a8d4" stroke-width="5"/>
+  <path d="M53 125 28 190l32-9m143-56 25 65-32-9" fill="#581c87" stroke="#c084fc" stroke-width="4"/>
+  <path d="M187 89v125m-14-12 14-15 14 15" stroke="#fef08a" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="187" cy="76" r="13" fill="#fef08a" stroke="#a16207" stroke-width="4"/>
+</svg>

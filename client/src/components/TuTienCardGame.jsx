@@ -632,23 +632,58 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const botPlayTL = (currentBotHand, prevCombo, currentMode, isSamDecl) => {
+  const botPlayTL = async (currentBotHand, prevCombo, currentMode, isSamDecl) => {
     const sorted = sortTL(currentBotHand);
     let chosen = null;
-    if (!prevCombo) {
+    let geminiHandledMove = false;
+    let geminiFallbackMessage = '';
+    try {
+      const aiMove = await apiFetch('/api/game/card-bot', {
+        method: 'POST',
+        body: JSON.stringify({
+          mode: currentMode,
+          hand: sorted.map(({ id, rank, suit, val }) => ({ id, rank, suit, val })),
+          tableCombo: prevCombo
+            ? {
+                type: prevCombo.type,
+                label: prevCombo.label,
+                high: prevCombo.high,
+                cards: prevCombo.cards.map(({ rank, suit, val }) => ({ rank, suit, val }))
+              }
+            : null
+        })
+      });
+      if (aiMove.pass) {
+        geminiHandledMove = Boolean(prevCombo);
+      } else {
+        const selected = sorted.filter((card) => aiMove.cardIds.includes(card.id));
+        const candidate = analyzeCombo(selected, currentMode === 'samloc');
+        if (selected.length === aiMove.cardIds.length && candidate && canBeatCombo(candidate, prevCombo, currentMode)) {
+          chosen = candidate;
+          geminiHandledMove = true;
+        } else {
+          geminiFallbackMessage = 'AI chọn nước chưa hợp luật; bot dùng chiến thuật cơ bản. ';
+        }
+      }
+    } catch (error) {
+      console.warn('Gemini card move unavailable; using the built-in strategy:', error.message);
+      geminiFallbackMessage = 'AI Gemini tạm thời không khả dụng; bot dùng chiến thuật cơ bản. ';
+    }
+
+    if (!geminiHandledMove && !prevCombo) {
       chosen = sorted.length >= 2 && sorted[0].val === sorted[1].val
         ? analyzeCombo(sorted.slice(0, 2), currentMode === 'samloc')
         : analyzeCombo([sorted[0]], currentMode === 'samloc');
-    } else if (prevCombo.type === 'single') {
+    } else if (!geminiHandledMove && prevCombo.type === 'single') {
       for (const c of sorted) { const cand = analyzeCombo([c], currentMode === 'samloc'); if (canBeatCombo(cand, prevCombo, currentMode)) { chosen = cand; break; } }
-    } else if (prevCombo.type === 'pair') {
+    } else if (!geminiHandledMove && prevCombo.type === 'pair') {
       for (let i = 0; i < sorted.length - 1; i++) if (sorted[i].val === sorted[i + 1].val) { const cand = analyzeCombo([sorted[i], sorted[i + 1]], currentMode === 'samloc'); if (canBeatCombo(cand, prevCombo, currentMode)) { chosen = cand; break; } }
-    } else if (prevCombo.type === 'triple') {
+    } else if (!geminiHandledMove && prevCombo.type === 'triple') {
       for (let i = 0; i < sorted.length - 2; i++) if (sorted[i].val === sorted[i + 2].val) { const cand = analyzeCombo(sorted.slice(i, i + 3), currentMode === 'samloc'); if (canBeatCombo(cand, prevCombo, currentMode)) { chosen = cand; break; } }
     }
     if (!chosen) {
       setTableCombo(null); setTableCards([]); setTurn('player');
-      setStatusMsg('Đối thủ bỏ lượt! Bạn giành lại vòng đánh tự do.');
+      setStatusMsg(`${geminiFallbackMessage}Đối thủ bỏ lượt! Bạn giành lại vòng đánh tự do.`);
       return;
     }
     const usedIds = new Set(chosen.cards.map((c) => c.id));
@@ -658,7 +693,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     if (isSamDecl) { endGame(false, -stake * 3, `💀 Bị chặn Báo Sâm bằng ${chosen.label}! Đền Sâm -${stake * 3} LT.`); return; }
     if (nextBot.length === 0) { endGame(false, -stake, `💀 Đối thủ đã hết bài trước! Bạn thua -${stake} Linh Thạch.`); return; }
     setTurn('player');
-    setStatusMsg(`Đối thủ đánh 【${chosen.label}】 (còn ${nextBot.length} lá). Tới lượt bạn!`);
+    setStatusMsg(`${geminiFallbackMessage}Đối thủ đánh 【${chosen.label}】 (còn ${nextBot.length} lá). Tới lượt bạn!`);
   };
 
   const handlePlayTL = () => {

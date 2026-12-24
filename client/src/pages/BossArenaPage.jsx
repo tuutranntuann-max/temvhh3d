@@ -5,6 +5,7 @@ import { Swords, Shield, Zap, Flame, Sparkles, Trophy, RotateCcw } from 'lucide-
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../api';
 import MeditatingCultivator2D from '../components/MeditatingCultivator2D';
+import { isBossUnlocked } from '../data/bossProgression';
 
 export default function BossArenaPage() {
   const { user, setUser, gameConfig, showToast, setAuthModalOpen } = useApp();
@@ -26,6 +27,10 @@ export default function BossArenaPage() {
   const startBattle = (boss) => {
     if (!user) {
       setAuthModalOpen(true);
+      return;
+    }
+    if (!isBossUnlocked(bosses, user, boss.id)) {
+      showToast('Hãy đánh bại boss đứng trước để mở khóa bí cảnh này.', 'error');
       return;
     }
     const playerPower = user.combatPower || 120;
@@ -307,14 +312,18 @@ export default function BossArenaPage() {
               )}
 
               <div
-                className="w-44 h-44 rounded-full flex items-center justify-center text-7xl relative border-2"
+                className="w-44 h-44 rounded-full flex items-center justify-center relative border-2 overflow-hidden"
                 style={{
                   borderColor: selectedBoss.color,
                   background: `radial-gradient(circle, ${selectedBoss.color}44 0%, rgba(15,23,42,0.9) 75%)`,
                   boxShadow: `0 0 45px ${selectedBoss.color}55`
                 }}
               >
-                <span>{selectedBoss.avatarEmoji || '🐉'}</span>
+                <img
+                  src={selectedBoss.image || '/assets/thuymac/boss_arena_bg.jpg'}
+                  alt={selectedBoss.name}
+                  className="w-full h-full object-contain p-2 drop-shadow-xl"
+                />
               </div>
 
               <div className="w-full max-w-xs space-y-1.5">
@@ -423,12 +432,21 @@ export default function BossArenaPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {bosses.map((boss) => {
           const reqRealm = realms[boss.minRealmId] || realms[0] || { name: 'Ngưng Khí Kỳ' };
+          const unlocked = isBossUnlocked(bosses, user, boss.id);
+          const defeated = Array.isArray(user?.defeatedBossIds) && user.defeatedBossIds.includes(boss.id);
           return (
             <div
               key={boss.id}
-              className="glass-card rounded-3xl p-6 flex flex-col justify-between border border-white/10"
+              className={`glass-card rounded-3xl p-6 flex flex-col justify-between border border-white/10 ${unlocked ? '' : 'opacity-65'}`}
             >
               <div>
+                <div className="h-36 mb-4 rounded-2xl bg-slate-950/60 flex items-center justify-center overflow-hidden">
+                  <img
+                    src={boss.image || '/assets/thuymac/boss_arena_bg.jpg'}
+                    alt={boss.name}
+                    className="h-full max-w-full object-contain"
+                  />
+                </div>
                 <div className="flex items-center justify-between mb-3">
                   <span
                     className="text-4xl w-14 h-14 rounded-2xl flex items-center justify-center border"
@@ -475,13 +493,15 @@ export default function BossArenaPage() {
               </div>
 
               <button
+                disabled={!unlocked}
                 onClick={() => {
                   startBattle(boss);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="w-full mt-5 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:opacity-95 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
+                className="w-full mt-5 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:opacity-95 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer disabled:cursor-not-allowed disabled:from-slate-700 disabled:to-slate-800 disabled:opacity-80"
               >
-                <Sparkles className="w-4 h-4" /> Khiêu Chiến Boss Ngay
+                <Sparkles className="w-4 h-4" />
+                {defeated ? 'Đã đánh bại - có thể khiêu chiến lại' : unlocked ? 'Khiêu Chiến Boss Ngay' : 'Đánh bại boss trước để mở khóa'}
               </button>
             </div>
           );
