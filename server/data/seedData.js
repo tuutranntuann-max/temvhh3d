@@ -9,6 +9,7 @@ const AVATAR_PRESETS = [
   '/assets/skins/standing_golden_emperor.jpg',
   '/assets/skins/standing_cosmos_god.jpg',
   '/assets/skins/standing_blood_demon.jpg',
+  '/assets/thuymac/skins/ma_ton_stand.gif',
   '/assets/skins/standing_default.jpg'
 ];
 
@@ -143,6 +144,30 @@ const SKINS = [
     bonusPower: 3200
   },
   {
+    id: 'skin_ma_thien_de',
+    name: 'Hắc Viêm Ma Tôn',
+    faction: 'demon',
+    factionName: 'Ma Tộc',
+    backAccessory: 'demon_wings',
+    weaponType: 'dark_claw',
+    tag: 'Ảnh Động GIF',
+    description: 'Ma Tôn tọa thiền luyện hóa hắc viêm ma hỏa, khi hiện thân vung trường thương giữa pháp luân ma văn xoay chuyển (Skin Ảnh Động GIF)!',
+    image: '/assets/thuymac/skins/ma_ton_sit.gif',
+    standingImage: '/assets/thuymac/skins/ma_ton_stand.gif',
+    robePrimary: '#1c090d',
+    robeSecondary: '#450a0a',
+    trimColor: '#b45366',
+    hairColor: '#1c1917',
+    eyeColor: '#f87171',
+    auraColor: '#b91c3b',
+    secondaryColor: '#fca5a5',
+    price: 1350,
+    priceLinhThach: 1800,
+    currency: 'linhThach',
+    rarity: 'Chí Tôn',
+    bonusPower: 5000
+  },
+  {
     id: 'skin_purple_sage',
     name: 'Tử Tiêu Lôi Đạo Tôn',
     faction: 'thunder_dao',
@@ -199,8 +224,8 @@ const SKINS = [
     weaponType: 'cosmos_blade',
     tag: 'Siêu Thoát',
     description: 'Chúa tể Cổ Thần Tộc! Sáu Cánh Tinh Hà Vũ Trụ vỗ nhịp sau lưng cùng tinh vân hỗn độn, vừa vung Tinh Không Thần Đao vừa giáng Đạp Thiên Cự Chưởng!',
-    image: '/assets/skins/skin_cosmos_god.jpg',
-    standingImage: '/assets/skins/standing_cosmos_god.jpg',
+    image: '/assets/thuymac/skins/cosmos_god_sit.gif',
+    standingImage: '/assets/thuymac/skins/cosmos_god_stand.gif',
     robePrimary: '#0f172a',
     robeSecondary: '#311042',
     trimColor: '#e879f9',
@@ -1045,4 +1070,4 @@ function createInitialDb() {
   };
 }
 
-module.exports = { createInitialDb, SKINS, BOSSES };
+module.exports = { createInitialDb, SKINS, BOSSES, AVATAR_PRESETS };

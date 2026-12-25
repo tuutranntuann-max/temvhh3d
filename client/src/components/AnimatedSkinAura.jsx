@@ -17,14 +17,19 @@ export const SKIN_ASSETS = {
     sit: '/assets/thuymac/skins/blood_sit.png',
     aura: 'hellfire'
   },
+  skin_ma_thien_de: {
+    stand: '/assets/thuymac/skins/ma_ton_stand.gif',
+    sit: '/assets/thuymac/skins/ma_ton_sit.gif',
+    aura: 'none'
+  },
   skin_purple_sage: {
     stand: '/assets/thuymac/skins/purple_stand.png',
     sit: '/assets/thuymac/skins/purple_sit.png',
     aura: 'bagua_purple'
   },
   skin_cosmos_god: {
-    stand: '/assets/thuymac/skins/cosmos_stand.png',
-    sit: '/assets/thuymac/skins/cosmos_sit.png',
+    stand: '/assets/thuymac/skins/cosmos_god_stand.gif',
+    sit: '/assets/thuymac/skins/cosmos_god_sit.gif',
     aura: 'cosmos_orbs'
   },
   skin_golden_emperor: {
@@ -54,6 +59,10 @@ export default function AnimatedSkinAura({
     fallbackImage ||
     '/assets/thuymac/cultivator_sit.png';
   const aura = showAura ? entry.aura || 'default' : 'none';
+  const hasAnimatedPose =
+    skinId === 'skin_cosmos_god' ||
+    skinId === 'skin_ma_thien_de' ||
+    (typeof src === 'string' && /\.gif(\?|$)/i.test(src));
 
   return (
     <div className="relative inline-flex items-center justify-center select-none">
@@ -258,7 +267,7 @@ export default function AnimatedSkinAura({
           alt="Tu Sĩ"
           className="relative z-10 max-h-full w-auto object-contain drop-shadow-[0_12px_22px_rgba(36,48,60,0.45)]"
         />
-        {showHairWind && (
+        {showHairWind && !hasAnimatedPose && (
           <img
             src={src}
             alt=""

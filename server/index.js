@@ -3287,7 +3287,8 @@ const GAME_AVATAR_FRAMES = [
   { id: 'frame_demon', name: 'Ma Đạo Hắc Ám', rarity: 'Thiên Phẩm', priceLinhThach: 900, image: '/assets/thuymac/frames/frame_demon.png', fx: 'hellfire_glow', desc: 'Hắc Ma Giác rực cháy huyết hỏa tà dị uy áp.' },
   { id: 'frame_divine_gold', name: 'Thần Thoại Kim Quang', rarity: 'Tiên Phẩm', priceLinhThach: 1200, image: '/assets/thuymac/frames/frame_divine_gold.png', fx: 'holy_shine', desc: 'Đôi cánh thiên thần kim quang cùng vầng thái dương rực rỡ.' },
   { id: 'frame_astral', name: 'Ma Pháp Tinh Tú', rarity: 'Tiên Phẩm', priceLinhThach: 1500, image: '/assets/thuymac/frames/frame_astral.png', fx: 'astral_spin', desc: 'Vòng tinh tú nguyệt luân xoay chuyển cùng tinh thể tím.' },
-  { id: 'frame_phoenix', name: 'Phượng Hoàng Niết Bàn', rarity: 'Chí Tôn', priceLinhThach: 2500, image: null, fx: 'phoenix_wings', desc: 'Đôi Cánh Phượng Hoàng Lửa vỗ nhịp phát hào quang kim-đỏ rực rỡ!' }
+  { id: 'frame_phoenix', name: 'Phượng Hoàng Niết Bàn', rarity: 'Chí Tôn', priceLinhThach: 2500, image: null, fx: 'phoenix_wings', desc: 'Đôi Cánh Phượng Hoàng Lửa vỗ nhịp phát hào quang kim-đỏ rực rỡ!' },
+  { id: 'frame_ink_dragon', name: 'Hắc Long Thủy Mặc', rarity: 'Tiên Phẩm', priceLinhThach: 100, image: '/assets/thuymac/frames/frame_ink_dragon.gif', fx: 'ink_dragon', desc: 'Khung avatar Hắc Long nét mực thủy mặc chuyển động (GIF).' }
 ];
 
 const GAME_TABLE_SKINS = [

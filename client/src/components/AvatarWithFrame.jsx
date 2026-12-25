@@ -7,7 +7,8 @@ const FRAME_META = {
   frame_demon: { image: '/assets/thuymac/frames/frame_demon.png', glow: 'rgba(220,38,38,0.75)', fx: 'pulse' },
   frame_divine_gold: { image: '/assets/thuymac/frames/frame_divine_gold.png', glow: 'rgba(250,204,21,0.75)', fx: 'shine' },
   frame_astral: { image: '/assets/thuymac/frames/frame_astral.png', glow: 'rgba(168,85,247,0.75)', fx: 'spin_glow' },
-  frame_phoenix: { image: null, glow: 'rgba(249,115,22,0.85)', fx: 'phoenix_wings' }
+  frame_phoenix: { image: null, glow: 'rgba(249,115,22,0.85)', fx: 'phoenix_wings' },
+  frame_ink_dragon: { image: '/assets/thuymac/frames/frame_ink_dragon.gif', glow: 'rgba(148,163,184,0.7)', fx: 'ink_dragon' }
 };
 
 export default function AvatarWithFrame({
@@ -106,21 +107,29 @@ export default function AvatarWithFrame({
         }}
       />
 
-      {/* Sliced Special Frame PNG Overlay with Animated Glow */}
+      {/* Sliced Special Frame PNG / Animated GIF Overlay */}
       {meta?.image && (
-        <motion.img
-          src={meta.image}
-          alt={frameId}
-          animate={
-            meta.fx === 'pulse'
-              ? { scale: [1, 1.05, 1], filter: [`drop-shadow(0 0 4px ${meta.glow})`, `drop-shadow(0 0 11px ${meta.glow})`, `drop-shadow(0 0 4px ${meta.glow})`] }
-              : meta.fx === 'spin_glow'
-              ? { rotate: [0, 6, 0, -6, 0], filter: [`drop-shadow(0 0 6px ${meta.glow})`, `drop-shadow(0 0 13px ${meta.glow})`, `drop-shadow(0 0 6px ${meta.glow})`] }
-              : { scale: [1, 1.03, 1], filter: [`drop-shadow(0 0 5px ${meta.glow})`, `drop-shadow(0 0 10px ${meta.glow})`, `drop-shadow(0 0 5px ${meta.glow})`] }
-          }
-          transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[1.24]"
-        />
+        meta.fx === 'ink_dragon' ? (
+          <img
+            src={meta.image}
+            alt={frameId}
+            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[1.58] -translate-y-[8%] translate-x-[4%]"
+          />
+        ) : (
+          <motion.img
+            src={meta.image}
+            alt={frameId}
+            animate={
+              meta.fx === 'pulse'
+                ? { scale: [1, 1.05, 1], filter: [`drop-shadow(0 0 4px ${meta.glow})`, `drop-shadow(0 0 11px ${meta.glow})`, `drop-shadow(0 0 4px ${meta.glow})`] }
+                : meta.fx === 'spin_glow'
+                ? { rotate: [0, 6, 0, -6, 0], filter: [`drop-shadow(0 0 6px ${meta.glow})`, `drop-shadow(0 0 13px ${meta.glow})`, `drop-shadow(0 0 6px ${meta.glow})`] }
+                : { scale: [1, 1.03, 1], filter: [`drop-shadow(0 0 5px ${meta.glow})`, `drop-shadow(0 0 10px ${meta.glow})`, `drop-shadow(0 0 5px ${meta.glow})`] }
+            }
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[1.24]"
+          />
+        )
       )}
     </div>
   );

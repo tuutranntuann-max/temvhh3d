@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { createInitialDb, SKINS, BOSSES } = require('./seedData');
+const { createInitialDb, SKINS, BOSSES, AVATAR_PRESETS } = require('./seedData');
 const { hashPassword } = require('../utils/auth');
 
 const DATA_DIR = process.env.TEMV_DATA_DIR
@@ -188,16 +188,31 @@ function loadDb() {
     // Sync seed catalog changes while preserving entries created by administrators.
     if (Array.isArray(SKINS) && SKINS.length) {
       const currentSkins = Array.isArray(db.skins) ? db.skins : [];
-      let skinChanged = currentSkins.length !== SKINS.length;
-      const mergedSkins = SKINS.map((seedSkin) => {
-        const prev = currentSkins.find((s) => s.id === seedSkin.id) || {};
-        if (prev.priceLinhThach !== seedSkin.priceLinhThach || prev.currency !== seedSkin.currency) {
-          skinChanged = true;
-        }
-        return { ...prev, ...seedSkin };
-      });
-      if (skinChanged) {
+      const seededIds = new Set(SKINS.map((skin) => skin.id));
+      const currentById = new Map(currentSkins.map((skin) => [skin.id, skin]));
+      const mergedSkins = [
+        ...SKINS.map((seedSkin) => {
+          const prev = currentById.get(seedSkin.id);
+          return {
+            ...prev,
+            ...seedSkin,
+            priceLinhThach: prev?.priceLinhThach !== undefined ? prev.priceLinhThach : seedSkin.priceLinhThach
+          };
+        }),
+        ...currentSkins.filter((skin) => !seededIds.has(skin.id))
+      ];
+      if (JSON.stringify(currentSkins) !== JSON.stringify(mergedSkins)) {
         db.skins = mergedSkins;
+        changed = true;
+      }
+    }
+    if (Array.isArray(AVATAR_PRESETS)) {
+      const currentPresets = (Array.isArray(db.avatarPresets) ? db.avatarPresets : []).filter(
+        (p) => !String(p).includes('ma_thien_de_stand.png')
+      );
+      const mergedPresets = [...currentPresets, ...AVATAR_PRESETS.filter((preset) => !currentPresets.includes(preset))];
+      if (JSON.stringify(currentPresets) !== JSON.stringify(mergedPresets)) {
+        db.avatarPresets = mergedPresets;
         changed = true;
       }
     }
