@@ -4152,6 +4152,135 @@ app.post('/api/game/herb-garden/brew', requireAuth, (req, res) => {
   });
 });
 
+// ==================== ONLINE PVP PK MATCHMAKING ====================
+const pvpQueue = [];
+const pvpMatches = new Map();
+
+function buildPvpFighter(u) {
+  const canCot = u?.thuyMac?.stats?.canCot || 12;
+  const maxHp = Math.max(300, 220 + canCot * 18);
+  return {
+    userId: u.id,
+    name: u.displayName || u.username || 'Đạo Hữu',
+    equippedSkin: u.equippedSkin || 'skin_default',
+    combatPower: Math.max(150, Number(u.combatPower) || 180),
+    maxHp,
+    hp: maxHp,
+    mp: 100,
+    guarding: false
+  };
+}
+
+function findUserPvpMatch(userId) {
+  for (const m of pvpMatches.values()) {
+    if (m.players.some((p) => p.userId === userId)) return m;
+  }
+  return null;
+}
+
+app.get('/api/game/pvp/status', requireAuth, (req, res) => {
+  const match = findUserPvpMatch(req.user.id);
+  if (match) return res.json({ state: 'matched', match, queueCount: pvpQueue.length });
+  const queued = pvpQueue.some((q) => q.userId === req.user.id);
+  return res.json({ state: queued ? 'queued' : 'idle', match: null, queueCount: pvpQueue.length });
+});
+
+app.post('/api/game/pvp/queue', requireAuth, (req, res) => {
+  const existing = findUserPvpMatch(req.user.id);
+  if (existing) return res.json({ state: 'matched', match: existing, message: 'Đang trong trận PK!' });
+
+  if (!pvpQueue.some((q) => q.userId === req.user.id)) {
+    pvpQueue.push({ userId: req.user.id, joinedAt: Date.now() });
+  }
+
+  if (pvpQueue.length >= 2) {
+    const q1 = pvpQueue.shift();
+    const q2 = pvpQueue.shift();
+    const u1 = db.users.find((u) => u.id === q1.userId);
+    const u2 = db.users.find((u) => u.id === q2.userId);
+    if (u1 && u2 && u1.id !== u2.id) {
+      const matchId = `pvp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const match = {
+        id: matchId,
+        players: [buildPvpFighter(u1), buildPvpFighter(u2)],
+        turnUserId: u1.id,
+        winnerId: null,
+        lastLog: `⚔️ ${u1.displayName || u1.username} chạm trán ${u2.displayName || u2.username} trên Luận Kiếm Đài!`,
+        updatedAt: Date.now()
+      };
+      pvpMatches.set(matchId, match);
+      return res.json({ state: 'matched', match, message: '⚔️ Đã tìm thấy đối thủ! Khai chiến!' });
+    }
+  }
+  return res.json({ state: 'queued', match: null, queueCount: pvpQueue.length, message: '⏳ Đã vào hàng chờ PK, đang tìm đạo hữu online...' });
+});
+
+app.post('/api/game/pvp/leave', requireAuth, (req, res) => {
+  const idx = pvpQueue.findIndex((q) => q.userId === req.user.id);
+  if (idx >= 0) pvpQueue.splice(idx, 1);
+  const match = findUserPvpMatch(req.user.id);
+  if (match) {
+    if (!match.winnerId) {
+      const opp = match.players.find((p) => p.userId !== req.user.id);
+      if (opp) {
+        match.winnerId = opp.userId;
+        match.lastLog = `🏳️ ${req.user.displayName || req.user.username} đã rời đài! ${opp.name} thắng cuộc.`;
+      }
+    }
+    pvpMatches.delete(match.id);
+  }
+  return res.json({ ok: true });
+});
+
+app.post('/api/game/pvp/action', requireAuth, (req, res) => {
+  const { matchId, moveName, mult = 1, mpCost = 0, healPct = 0, guard = false } = req.body || {};
+  const match = pvpMatches.get(matchId);
+  if (!match) return res.status(404).json({ error: 'Trận PK không tồn tại hoặc đã kết thúc.' });
+  if (match.winnerId) return res.json({ match });
+  if (match.turnUserId !== req.user.id) return res.status(400).json({ error: 'Chưa đến lượt của bạn!' });
+
+  const me = match.players.find((p) => p.userId === req.user.id);
+  const opp = match.players.find((p) => p.userId !== req.user.id);
+  if (!me || !opp) return res.status(400).json({ error: 'Thiếu người chơi.' });
+
+  const cost = Math.max(0, Number(mpCost) || 0);
+  if (me.mp < cost) return res.status(400).json({ error: 'Không đủ Linh Lực (MP)!' });
+  me.mp = Math.min(100, me.mp - cost + (cost === 0 ? 18 : 10));
+  me.guarding = Boolean(guard);
+
+  let logParts = [`✨ ${me.name} tung 【${moveName || 'Kiếm Khí'}】`];
+  if (healPct > 0) {
+    const heal = Math.round(me.maxHp * Number(healPct));
+    me.hp = Math.min(me.maxHp, me.hp + heal);
+    logParts.push(`hồi +${heal} HP`);
+  }
+  if (Number(mult) > 0) {
+    const baseDmg = Math.round(me.combatPower * Number(mult) * 0.28 * (0.9 + Math.random() * 0.2));
+    const dmg = Math.max(15, opp.guarding ? Math.round(baseDmg * 0.55) : baseDmg);
+    opp.hp = Math.max(0, opp.hp - dmg);
+    opp.guarding = false;
+    logParts.push(`gây -${dmg} sát thương cho ${opp.name}!`);
+  }
+
+  if (opp.hp <= 0) {
+    match.winnerId = me.userId;
+    logParts.push(`🏆 ${me.name} TOÀN THẮNG!`);
+    const winnerUser = db.users.find((u) => u.id === me.userId);
+    if (winnerUser) {
+      winnerUser.exp = (Number(winnerUser.exp) || 0) + 150;
+      winnerUser.items = winnerUser.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+      winnerUser.items.linhThach = (Number(winnerUser.items.linhThach) || 0) + 25;
+      saveDb();
+    }
+  } else {
+    match.turnUserId = opp.userId;
+  }
+
+  match.lastLog = logParts.join(' ');
+  match.updatedAt = Date.now();
+  return res.json({ match });
+});
+
 app.post('/api/game/boss/victory', requireAuth, (req, res) => {
   const { bossId } = req.body;
   const db = loadDb();

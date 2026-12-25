@@ -40,6 +40,8 @@ import {
 } from '../components/CharacterVisualLayers';
 import TuTienCardGame from '../components/TuTienCardGame';
 import MaSoiTuTienGame from '../components/MaSoiTuTienGame';
+import HerbAlchemyStudio from '../components/HerbAlchemyStudio';
+import PvpPkArena from '../components/PvpPkArena';
 import AvatarWithFrame from '../components/AvatarWithFrame';
 import { SECT_SKILL_SETS } from '../data/sectSkills';
 import { isBossUnlocked } from '../data/bossProgression';
@@ -1403,27 +1405,34 @@ export default function TuLuyenPage() {
                 )}
 
                 {bagTab === 'luyen_dan' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {[
-                      { action: 'tay_tuy', title: 'Tẩy Tủy Dịch Cốt', cost: 20, desc: '+2 Căn Cốt, +2 Ngộ Tính, +1 Khí Vận, +2 Tâm Cảnh.' },
-                      { action: 'craft_dan', title: 'Luyện Tụ Khí Đan', cost: 30, desc: 'Thu hoạch +1~2 Đan Dược theo Ngộ Tính.' },
-                      { action: 'extend_life', title: 'Thọ Nguyên Đan', cost: 40, desc: 'Tăng giới hạn Thọ Nguyên thêm +30 năm.' },
-                      { action: 'craft_phu', title: 'Vẽ Độ Kiếp Phù', cost: 60, desc: 'Chế tạo +1 Độ Kiếp Phù hộ thân độ kiếp.' }
-                    ].map((it) => (
-                      <div key={it.action} className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-4 flex flex-col justify-between">
-                        <div>
-                          <div className="font-bold text-sm text-[#1f2e3a]">{it.title}</div>
-                          <p className="text-xs text-[#5e7180] mt-1">{it.desc}</p>
+                  <div className="space-y-5">
+                    <HerbAlchemyStudio
+                      user={user}
+                      onRefresh={refreshUser}
+                      onToast={(msg) => setToast(msg)}
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {[
+                        { action: 'tay_tuy', title: 'Tẩy Tủy Dịch Cốt', cost: 20, desc: '+2 Căn Cốt, +2 Ngộ Tính, +1 Khí Vận, +2 Tâm Cảnh.' },
+                        { action: 'craft_dan', title: 'Luyện Tụ Khí Đan', cost: 30, desc: 'Thu hoạch +1~2 Đan Dược theo Ngộ Tính.' },
+                        { action: 'extend_life', title: 'Thọ Nguyên Đan', cost: 40, desc: 'Tăng giới hạn Thọ Nguyên thêm +30 năm.' },
+                        { action: 'craft_phu', title: 'Vẽ Độ Kiếp Phù', cost: 60, desc: 'Chế tạo +1 Độ Kiếp Phù hộ thân độ kiếp.' }
+                      ].map((it) => (
+                        <div key={it.action} className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-4 flex flex-col justify-between">
+                          <div>
+                            <div className="font-bold text-sm text-[#1f2e3a]">{it.title}</div>
+                            <p className="text-xs text-[#5e7180] mt-1">{it.desc}</p>
+                          </div>
+                          <button
+                            onClick={() => callGameApi('/api/game/thuymac/upgrade', { action: it.action })}
+                            disabled={busy || linhThach < it.cost}
+                            className="mt-4 w-full py-2 rounded-xl bg-[#1a4d4c] hover:bg-[#133b3a] disabled:opacity-45 text-[#faf7f0] text-xs font-bold cursor-pointer"
+                          >
+                            Chế Tạo • {it.cost} Linh Thạch
+                          </button>
                         </div>
-                        <button
-                          onClick={() => callGameApi('/api/game/thuymac/upgrade', { action: it.action })}
-                          disabled={busy || linhThach < it.cost}
-                          className="mt-4 w-full py-2 rounded-xl bg-[#1a4d4c] hover:bg-[#133b3a] disabled:opacity-45 text-[#faf7f0] text-xs font-bold cursor-pointer"
-                        >
-                          Chế Tạo • {it.cost} Linh Thạch
-                        </button>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -1764,6 +1773,12 @@ export default function TuLuyenPage() {
                           Đánh bại từng Yêu Vương theo thứ tự để mở khóa bí cảnh kế tiếp.
                         </p>
                       </div>
+                      <button
+                        onClick={() => setActiveView('pvp_pk')}
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-extrabold shadow cursor-pointer"
+                      >
+                        ⚔️ Đấu Pháp PK (Ghép Trận Người vs Người)
+                      </button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                       {bosses.map((b) => {
@@ -1846,6 +1861,17 @@ export default function TuLuyenPage() {
                   user={user}
                   onSettle={(payload) => callGameApi('/api/game/minigame/settle', payload)}
                   onExit={() => setActiveView('son_phong')}
+                />
+              </div>
+            )}
+
+            {/* ========== 9. ĐẤU PHÁP PK ONLINE (GHÉP TRẬN NGƯỜI VS NGƯỜI) ========== */}
+            {activeView === 'pvp_pk' && (
+              <div className="relative flex-1 p-4 sm:p-6 pb-28">
+                <PvpPkArena
+                  user={user}
+                  onRefresh={refreshUser}
+                  onToast={(msg) => setToast(msg)}
                 />
               </div>
             )}

@@ -1,8 +1,15 @@
-const HERB_GROWTH_MS = 10 * 60 * 1000;
+const HERB_GROWTH_MS = 3 * 60 * 1000;
 const HERB_PLANTING_COST = 10;
 const HERBS_PER_HARVEST = 3;
 const HERBS_PER_PILL = 3;
-const PLOT_NAMES = ['Tử Linh Thảo', 'Hoàng Tinh Sâm', 'Băng Tâm Liên', 'Huyết Ngọc Chi'];
+const PLOT_NAMES = [
+  'Hà Thủ Ô',
+  'Kim Ngân Hoa',
+  'Hoàng Cúc Thảo',
+  'Tử Tô Linh Diệp',
+  'Bách Niên Nhân Sâm',
+  'Cửu Diệp Linh Chi'
+];
 
 function ensureHerbGarden(user) {
   if (!user.herbGarden || typeof user.herbGarden !== 'object') {

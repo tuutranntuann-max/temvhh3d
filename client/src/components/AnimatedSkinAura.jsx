@@ -36,6 +36,16 @@ export const SKIN_ASSETS = {
     stand: '/assets/thuymac/skins/dragon_stand.png',
     sit: '/assets/thuymac/skins/dragon_sit.png',
     aura: 'golden_dragon'
+  },
+  skin_black_dragon_emperor: {
+    stand: '/assets/thuymac/skins/black_dragon_stand.gif',
+    sit: '/assets/thuymac/skins/black_dragon_sit.gif',
+    aura: 'none'
+  },
+  skin_ice_lotus_maiden: {
+    stand: '/assets/thuymac/skins/ice_lotus_stand.gif',
+    sit: '/assets/thuymac/skins/ice_lotus_sit.gif',
+    aura: 'none'
   }
 };
 

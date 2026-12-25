@@ -523,19 +523,25 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
   };
 
   const endGame = async (win, delta, text) => {
+    const isAiMode = playScope === 'ai';
+    const effectiveDelta = isAiMode ? 0 : delta;
+    const displayText = isAiMode
+      ? `${text} (Chế độ Đấu Máy luyện tập — Không cộng/trừ Linh Thạch)`
+      : text;
     setPhase('ended');
-    setResultBanner({ win, delta, text });
-    setStatusMsg(text);
+    setResultBanner({ win, delta: effectiveDelta, text: displayText });
+    setStatusMsg(displayText);
     if (win) {
       confetti({ particleCount: 75, spread: 75, origin: { y: 0.6 } });
-      triggerCardPlayFx('player', delta > 0 ? `🏆 +${delta} LINH THẠCH!` : '🏆 CHIẾN THẮNG!', true);
+      triggerCardPlayFx('player', effectiveDelta > 0 ? `🏆 +${effectiveDelta} LINH THẠCH!` : '🏆 CHIẾN THẮNG!', true);
     }
-    if (delta !== 0) await settleLinhThach(delta, text);
+    if (effectiveDelta !== 0) await settleLinhThach(effectiveDelta, displayText);
   };
 
   const startMatch = async (selectedMode, customStake) => {
-    const rawStake = Math.max(1, Math.round(Number(customStake ?? stake) || 10));
-    if (linhThach < rawStake) {
+    const isAiMode = playScope === 'ai';
+    const rawStake = isAiMode ? 0 : Math.max(1, Math.round(Number(customStake ?? stake) || 10));
+    if (!isAiMode && linhThach < rawStake) {
       setStatusMsg(`Không đủ ${rawStake.toLocaleString('vi-VN')} Linh Thạch để cược! Hiện có ${linhThach.toLocaleString('vi-VN')} Linh Thạch.`);
       return;
     }
