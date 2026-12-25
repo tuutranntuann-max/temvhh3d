@@ -41,9 +41,14 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   ].slice(0, 4);
 
   const combatPower = Math.max(140, Number(user?.combatPower) || 160);
+  const recommendedPower = Math.max(120, Number(boss?.recommendedPower) || 150);
+  const powerRatio = Math.min(1.15, Math.max(0.28, combatPower / recommendedPower));
+  const bossPressure = combatPower < recommendedPower
+    ? Math.min(2.15, Math.pow(recommendedPower / Math.max(100, combatPower), 0.45))
+    : 1;
   const canCot = user?.thuyMac?.stats?.canCot || 12;
   const playerMaxHp = Math.max(240, 180 + canCot * 14);
-  const bossMaxHp = Math.max(1800, Number(boss?.maxHp) || 1800);
+  const bossMaxHp = Math.round(Math.max(1800, Number(boss?.maxHp) || 1800) * 1.45);
 
   const [playerHp, setPlayerHp] = useState(playerMaxHp);
   const [playerMp, setPlayerMp] = useState(100);
@@ -63,7 +68,14 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   const bossTurnCountRef = useRef(0);
   const victoryTriggeredRef = useRef(false);
 
-  const bossImage = boss?.image || '/assets/thuymac/boss_ma_lang.png';
+  const isVoidDragon = boss?.id === 'boss_void_thunder_dragon';
+  const bossImage = isVoidDragon
+    ? (bossAnim === 'claw' || bossAnim === 'lunge_bite'
+        ? (boss?.clawImage || '/assets/thuymac/bosses/boss_void_thunder_dragon_claw.gif')
+        : bossAnim === 'breath'
+        ? (boss?.castImage || '/assets/thuymac/bosses/boss_void_thunder_dragon_cast.gif')
+        : (boss?.image || '/assets/thuymac/bosses/boss_void_thunder_dragon_idle.gif'))
+    : (boss?.image || '/assets/thuymac/boss_ma_lang.png');
   const playerImage = getSkinAsset(user?.equippedSkin || 'skin_default', 'stand', '/assets/thuymac/cultivator_stand.png');
 
   const triggerShake = (ms = 360) => {
@@ -531,22 +543,26 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   };
 
   // ==================== BOSS TURN AI ====================
-  const runBossTurn = (currentPlayerHp, moveEffects = {}) => {
+  const runBossTurn = (currentPlayerHp, moveEffects = {}, latestBossHp = bossHp) => {
     setTurn('boss');
-    if (moveEffects.bossStunned) {
+    const isBossEnraged = latestBossHp <= bossMaxHp * 0.4;
+    const stunResistChance = isBossEnraged ? 0.5 : 0.25;
+    if (moveEffects.bossStunned && Math.random() >= stunResistChance) {
       setBattleText(`❄️ Boss 【${boss?.name}】 đang bị Khống Chế / Đóng Băng, mất lượt tấn công!`);
       setTimeout(() => {
-        setPlayerMp((m) => Math.min(100, m + 14));
+        setPlayerMp((m) => Math.min(100, m + 12));
         setTurn('player');
       }, 950);
       return;
     }
 
-    const moveIdx = bossTurnCountRef.current % 3;
+    const moveIdx = bossTurnCountRef.current % (isVoidDragon ? 4 : 3);
     bossTurnCountRef.current += 1;
-    const rawDmg = Math.round(playerMaxHp * (0.17 + Math.random() * 0.08));
-    let finalDmg = moveEffects.guard ? Math.round(rawDmg * 0.48) : rawDmg;
-    if (moveEffects.evade && Math.random() < 0.55) {
+    const rageMult = isBossEnraged ? 1.35 : 1;
+    const heavySkillMult = isVoidDragon && moveIdx === 3 ? 1.25 : 1;
+    const rawDmg = Math.round(playerMaxHp * (0.24 + Math.random() * 0.11) * bossPressure * rageMult * heavySkillMult);
+    let finalDmg = moveEffects.guard ? Math.round(rawDmg * 0.5) : rawDmg;
+    if (moveEffects.evade && Math.random() < 0.45) {
       finalDmg = 0;
     }
 
@@ -558,9 +574,9 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
       } else {
         setPlayerAnim('hit');
         triggerShake(380);
-        showFloat('player', `🔥 -${finalDmg}`, '#dc2626');
+        showFloat('player', `${isVoidDragon ? '⚡' : '🔥'} -${finalDmg}`, isVoidDragon ? '#9333ea' : '#dc2626');
         if (moveEffects.reflect) {
-          const refDmg = Math.round(finalDmg * 1.8);
+          const refDmg = Math.round(finalDmg * 1.35);
           setBossHp((hp) => Math.max(1, hp - refDmg));
           showFloat('boss', `🛡️ Phản -${refDmg}`, '#ca8a04');
         }
@@ -572,14 +588,53 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         setPlayerAnim('idle');
         if (nextHp <= 0) {
           setTurn('defeat');
-          setBattleText(`Đạo hữu đã trọng thương trước 【${boss?.name}】! Bấm Tái Chiến để phục thù.`);
+          setBattleText(`Đạo hữu đã trọng thương trước 【${boss?.name}】! Hãy tu luyện thêm cảnh giới hoặc bấm Tái Chiến để phục thù.`);
           return;
         }
-        setPlayerMp((m) => Math.min(100, m + 14));
+        setPlayerMp((m) => Math.min(100, m + 12));
         setTurn('player');
         setBattleText(`Đến lượt bạn! Chọn chiêu thức của 【${activeSect.sectName}】.`);
       }, 580);
     };
+
+    if (isVoidDragon) {
+      if (moveIdx === 0) {
+        setBattleText(`⚡ ${boss?.name} tung 【Hư Không Lôi Tuyền】!`);
+        setBossAnim('breath');
+        setTimeout(() => {
+          triggerWebpVfx('/assets/thuymac/vfx/void_thunder_vortex.gif', 'player', 1200);
+          burstParticles(PLAYER_POS.x, PLAYER_POS.y, ['#38bdf8', '#a855f7', '#e0f2fe'], 36);
+          finishHit();
+        }, 380);
+      } else if (moveIdx === 1) {
+        setBattleText(`💥 ${boss?.name} vung trảo tung 【Tử Lôi Bộc Phá】!`);
+        setBossAnim('claw');
+        setTimeout(() => {
+          triggerWebpVfx('/assets/thuymac/vfx/void_thunder_burst.gif', 'player', 1200);
+          burstParticles(PLAYER_POS.x, PLAYER_POS.y, ['#a855f7', '#38bdf8'], 38);
+          finishHit();
+        }, 360);
+      } else if (moveIdx === 2) {
+        setBattleText(`🌌 ${boss?.name} lao tới tung 【Toái Không Lôi Trảm】!`);
+        setBossAnim('lunge_bite');
+        setTimeout(() => {
+          triggerWebpVfx('/assets/thuymac/vfx/void_thunder_shatter.gif', 'player', 1200);
+          vfx.rings.push({ x: PLAYER_POS.x, y: PLAYER_POS.y, startR: 20, endR: 150, color: '#a855f7', width: 8, life: 0.5, maxLife: 0.5 });
+          burstParticles(PLAYER_POS.x, PLAYER_POS.y, ['#c084fc', '#38bdf8', '#ffffff'], 42);
+          finishHit();
+        }, 420);
+      } else {
+        setBattleText(`🌩️ ${boss?.name} triệu hồi tuyệt kỹ 【Cửu Thiên Thần Lôi Trụ】!`);
+        setBossAnim('breath');
+        setTimeout(() => {
+          triggerWebpVfx('/assets/thuymac/vfx/void_thunder_pillar.gif', 'player', 1350);
+          vfx.rings.push({ x: PLAYER_POS.x, y: PLAYER_POS.y, startR: 25, endR: 175, color: '#38bdf8', width: 10, life: 0.55, maxLife: 0.55 });
+          burstParticles(PLAYER_POS.x, PLAYER_POS.y, ['#38bdf8', '#a855f7', '#fef08a'], 50);
+          finishHit();
+        }, 400);
+      }
+      return;
+    }
 
     if (moveIdx === 0) {
       setBattleText(`🔥 ${boss?.name} tung 【Cào Ra Lửa Địa Ngục】!`);
@@ -637,7 +692,11 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
       burstParticles(PLAYER_POS.x, PLAYER_POS.y, [move.color, '#fef08a'], 24);
     }
 
-    const dmg = move.mult ? Math.round(combatPower * move.mult * (0.92 + Math.random() * 0.18)) : 0;
+    const isBossEnragedNow = bossHp <= bossMaxHp * 0.4;
+    const bossArmorMult = isBossEnragedNow ? 0.8 : 1;
+    const dmg = move.mult
+      ? Math.max(12, Math.round(combatPower * move.mult * powerRatio * bossArmorMult * (0.9 + Math.random() * 0.16)))
+      : 0;
     const bossStunned = Boolean(move.stunChance && Math.random() < move.stunChance);
     const moveSectName = move.sectName || activeSect.sectName;
     setBattleText(`✨ 【${moveSectName}】 tung chiêu 【${move.name}】!`);
@@ -735,12 +794,12 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
             }
             return;
           }
-          runBossTurn(nextPlayerHp, { guard: move.guard, evade: move.evade, reflect: move.reflect, bossStunned });
+          runBossTurn(nextPlayerHp, { guard: move.guard, evade: move.evade, reflect: move.reflect, bossStunned }, nextBossHp);
         }, 720);
       } else {
         setTimeout(() => {
           setPlayerAnim('idle');
-          runBossTurn(nextPlayerHp, { guard: move.guard, evade: move.evade, reflect: move.reflect, bossStunned });
+          runBossTurn(nextPlayerHp, { guard: move.guard, evade: move.evade, reflect: move.reflect, bossStunned }, bossHp);
         }, 820);
       }
     };
@@ -841,8 +900,18 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         <div className="absolute top-3 left-3 sm:top-5 sm:left-5 z-20 w-[56%] max-w-[300px] rounded-2xl bg-[#faf7f0]/95 border-2 border-[#2c3b42] p-3 shadow-xl">
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold text-xs sm:text-sm text-[#1f2e3a] truncate">{boss?.name}</span>
-            <span className="px-2 py-0.5 rounded bg-[#0f766e] text-[#ecfeff] text-[10px] font-bold">BOSS</span>
+            <div className="flex items-center gap-1 shrink-0">
+              {bossHpPct <= 40 && (
+                <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-bold animate-pulse">🔥 CUỒNG NỘ</span>
+              )}
+              <span className="px-2 py-0.5 rounded bg-[#0f766e] text-[#ecfeff] text-[10px] font-bold">BOSS</span>
+            </div>
           </div>
+          {combatPower < recommendedPower && (
+            <div className="mt-1 text-[10px] font-bold text-rose-600">
+              ⚠️ Áp Chế Cảnh Giới (Khuyến nghị {recommendedPower.toLocaleString('vi-VN')} LC)
+            </div>
+          )}
           <div className="mt-1.5 flex items-center gap-2">
             <span className="text-[10px] font-extrabold text-[#a63d2d]">HP</span>
             <div className="flex-1 h-2.5 rounded-full bg-[#ded8c8] border border-[#b5ad98] overflow-hidden">

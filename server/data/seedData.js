@@ -629,6 +629,27 @@ const BOSSES = [
     skills: ['chaos_orb', 'primordial_cleave', 'world_splitter'],
     description: 'Cổ thần khổng lồ nửa thân chìm trong hỗn mang, hai luồng âm dương xoay quanh khối tinh thể khai thiên.',
     rewards: { exp: 420000, linhThach: 8000, danDuoc: 500, doKiepPhu: 100 }
+  },
+  {
+    id: 'boss_void_thunder_dragon',
+    group: 'Tà Dị & Hư Không',
+    modelType: 'void_thunder_dragon',
+    name: 'Hư Không Lôi Long Đế',
+    title: 'Thiên Kiếp Hư Không Long Hoàng',
+    image: '/assets/thuymac/bosses/boss_void_thunder_dragon_idle.gif',
+    clawImage: '/assets/thuymac/bosses/boss_void_thunder_dragon_claw.gif',
+    castImage: '/assets/thuymac/bosses/boss_void_thunder_dragon_cast.gif',
+    minRealmId: 2,
+    recommendedPower: 1200,
+    maxHp: 6800,
+    attack: 220,
+    color: '#38bdf8',
+    secondaryColor: '#a855f7',
+    avatarEmoji: '⚡',
+    attackName: 'Hư Không Thiên Lôi Diệt Thế',
+    skills: ['void_thunder_vortex', 'void_thunder_burst', 'void_thunder_shatter', 'void_thunder_pillar'],
+    description: 'Long Đế mang chiến giáp hư không và đôi cánh tinh thể thiên lôi, điều khiển 4 tuyệt kỹ lôi đình tím-lam hủy diệt mọi tu sĩ vượt cấp.',
+    rewards: { exp: 650, linhThach: 85, danDuoc: 8, doKiepPhu: 3 }
   }
 ].sort((first, second) => first.recommendedPower - second.recommendedPower);
 
