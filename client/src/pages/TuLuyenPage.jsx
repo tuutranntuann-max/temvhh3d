@@ -1892,9 +1892,9 @@ export default function TuLuyenPage() {
           )}
         </AnimatePresence>
 
-        {/* ==================== BOTTOM 6-MEDALLION CIRCULAR DOCK (NON-OVERLAPPING) ==================== */}
-        <div className="relative z-20 mt-auto w-full flex justify-center py-3 px-3 bg-[#f7f4ec]/95 backdrop-blur-md border-t border-[#d2c9b6]">
-          <div className="flex items-center gap-2 sm:gap-4 px-3 sm:px-5 py-1.5 rounded-full bg-[#faf6ec] border border-[#c8bd9f] shadow-md">
+        {/* ==================== BOTTOM 6-MEDALLION CIRCULAR DOCK (STICKY FIXED SO TABS SCROLL UNDERNEATH) ==================== */}
+        <div className="sticky bottom-2 z-30 w-full flex justify-center py-2 px-2 pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-2 sm:gap-4 px-3 sm:px-5 py-1.5 rounded-full bg-[#faf6ec]/95 backdrop-blur-md border-2 border-[#c8bd9f] shadow-[0_10px_28px_rgba(20,35,45,0.28)] overflow-x-auto max-w-full">
           {DOCK_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
