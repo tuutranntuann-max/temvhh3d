@@ -32,7 +32,7 @@ const {
   harvestHerb,
   brewHerbPill
 } = require('./data/herbGarden');
-const { loadDb, saveDb } = require('./data/store');
+const { loadDb, saveDb, initCloudDb, getCloudDbStatus, replaceDb } = require('./data/store');
 const { hashPassword, verifyPassword, signToken, verifyToken } = require('./utils/auth');
 const {
   MANGADEX_UA,
@@ -9997,7 +9997,28 @@ app.get('/sitemap.xml', (_req, res) => {
 });
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'temv-server', uptime: Math.round(process.uptime()), time: new Date().toISOString() });
+  res.json({
+    ok: true,
+    service: 'temv-server',
+    uptime: Math.round(process.uptime()),
+    cloudDb: getCloudDbStatus(),
+    time: new Date().toISOString()
+  });
+});
+
+app.get('/api/admin/db/backup', requireAdmin, (_req, res) => {
+  const db = loadDb();
+  res.json({ ok: true, cloudDb: getCloudDbStatus(), data: db });
+});
+
+app.post('/api/admin/db/restore', requireAdmin, async (req, res) => {
+  try {
+    const payload = req.body?.data || req.body;
+    await replaceDb(payload);
+    res.json({ ok: true, message: '✅ Đã khôi phục dữ liệu và đồng bộ lên Cloud Database!' });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 // ==================== ALL-IN-ONE PRODUCTION HOSTING (CLIENT + ADMIN + API ON SINGLE DOMAIN) ====================
@@ -10018,7 +10039,11 @@ if (fs.existsSync(CLIENT_DIST_DIR)) {
   });
 }
 
-app.listen(PORT, () => {
-  loadDb();
-  console.log(`⚡ Tiên Giới Các Server đang chạy tại http://localhost:${PORT}`);
-});
+initCloudDb()
+  .catch((err) => console.error('Cloud DB startup error:', err))
+  .finally(() => {
+    app.listen(PORT, () => {
+      loadDb();
+      console.log(`⚡ Tiên Giới Các Server đang chạy tại http://localhost:${PORT}`);
+    });
+  });

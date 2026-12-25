@@ -254,6 +254,123 @@ function loadDb() {
   }
 }
 
+// ==================== PERMANENT CLOUD POSTGRESQL SYNC (SURVIVES RENDER DEPLOYS 100%) ====================
+let pgPool = null;
+let cloudConnected = false;
+let cloudLastSyncAt = null;
+let cloudLastError = null;
+let cloudSaveTimer = null;
+let cloudSaveInFlight = false;
+
+function getPgPool() {
+  const connStr = String(process.env.DATABASE_URL || '').trim();
+  if (!connStr) return null;
+  if (pgPool) return pgPool;
+  const { Pool } = require('pg');
+  const needsSsl = !/localhost|127\.0\.0\.1/i.test(connStr);
+  pgPool = new Pool({
+    connectionString: connStr,
+    ssl: needsSsl ? { rejectUnauthorized: false } : false,
+    max: 3,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 12000
+  });
+  pgPool.on('error', (err) => {
+    cloudLastError = err.message;
+  });
+  return pgPool;
+}
+
+async function flushToCloud() {
+  const pool = getPgPool();
+  if (!pool || !db || cloudSaveInFlight) return false;
+  cloudSaveInFlight = true;
+  try {
+    await pool.query(
+      `INSERT INTO temv_kv (key, payload, updated_at)
+       VALUES ('main_db', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+      [JSON.stringify(db)]
+    );
+    cloudConnected = true;
+    cloudLastSyncAt = new Date().toISOString();
+    cloudLastError = null;
+    return true;
+  } catch (err) {
+    cloudLastError = err.message;
+    console.error('⚠️ Cloud PostgreSQL sync error:', err.message);
+    return false;
+  } finally {
+    cloudSaveInFlight = false;
+  }
+}
+
+function scheduleCloudSave() {
+  if (!process.env.DATABASE_URL) return;
+  if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(() => {
+    cloudSaveTimer = null;
+    flushToCloud();
+  }, 1200);
+}
+
+async function initCloudDb() {
+  const pool = getPgPool();
+  if (!pool) {
+    loadDb();
+    return { connected: false, reason: 'No DATABASE_URL configured' };
+  }
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS temv_kv (
+        key TEXT PRIMARY KEY,
+        payload JSONB NOT NULL,
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+    const res = await pool.query(`SELECT payload, updated_at FROM temv_kv WHERE key = 'main_db' LIMIT 1`);
+    if (res.rows.length > 0 && res.rows[0].payload && typeof res.rows[0].payload === 'object') {
+      const cloudData = res.rows[0].payload;
+      fs.writeFileSync(DB_PATH, JSON.stringify(cloudData, null, 2), 'utf8');
+      db = null;
+      loadDb();
+      cloudConnected = true;
+      cloudLastSyncAt = res.rows[0].updated_at ? new Date(res.rows[0].updated_at).toISOString() : new Date().toISOString();
+      cloudLastError = null;
+      console.log(`☁️ Restored permanent database from Cloud PostgreSQL (${(db.users || []).length} users)!`);
+    } else {
+      loadDb();
+      await flushToCloud();
+      console.log(`☁️ Initialized Cloud PostgreSQL with local database (${(db.users || []).length} users)!`);
+    }
+    return { connected: true, lastSyncAt: cloudLastSyncAt };
+  } catch (err) {
+    cloudLastError = err.message;
+    console.error('⚠️ Cloud PostgreSQL init failed, falling back to local file:', err.message);
+    loadDb();
+    return { connected: false, error: err.message };
+  }
+}
+
+function getCloudDbStatus() {
+  return {
+    configured: Boolean(process.env.DATABASE_URL),
+    connected: cloudConnected,
+    lastSyncAt: cloudLastSyncAt,
+    lastError: cloudLastError
+  };
+}
+
+async function replaceDb(nextData) {
+  if (!nextData || typeof nextData !== 'object' || !Array.isArray(nextData.users)) {
+    throw new Error('File sao lưu không hợp lệ (thiếu danh sách users).');
+  }
+  db = nextData;
+  saveDb();
+  await flushToCloud();
+  return db;
+}
+
 function saveDb() {
   if (!db) return;
   const tmpPath = `${DB_PATH}.${process.pid}.${crypto.randomUUID()}.tmp`;
@@ -264,6 +381,11 @@ function saveDb() {
   } finally {
     if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
   }
+  scheduleCloudSave();
 }
 
-module.exports = { loadDb, saveDb };
+process.on('SIGTERM', () => {
+  flushToCloud().finally(() => process.exit(0));
+});
+
+module.exports = { loadDb, saveDb, initCloudDb, getCloudDbStatus, replaceDb };
