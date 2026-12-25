@@ -3895,8 +3895,12 @@ app.post('/api/game/skins/buy', requireAuth, (req, res) => {
 app.post('/api/game/skins/equip', requireAuth, (req, res) => {
   const { skinId, equippedAccessory } = req.body;
   if (skinId) {
-    if (!req.user.ownedSkins.includes(skinId)) {
+    req.user.ownedSkins = Array.isArray(req.user.ownedSkins) ? req.user.ownedSkins : ['skin_default'];
+    if (req.user.role !== 'admin' && !req.user.ownedSkins.includes(skinId)) {
       return res.status(400).json({ error: 'Đạo hữu chưa sở hữu Mô Hình này!' });
+    }
+    if (req.user.role === 'admin' && !req.user.ownedSkins.includes(skinId)) {
+      req.user.ownedSkins.push(skinId);
     }
     req.user.equippedSkin = skinId;
   }
