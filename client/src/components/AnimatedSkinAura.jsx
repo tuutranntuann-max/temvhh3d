@@ -265,7 +265,13 @@ export default function AnimatedSkinAura({
         <img
           src={src}
           alt="Tu Sĩ"
-          className="relative z-10 max-h-full w-auto object-contain drop-shadow-[0_12px_22px_rgba(36,48,60,0.45)]"
+          className={`relative z-10 max-h-full w-auto object-contain drop-shadow-[0_12px_22px_rgba(36,48,60,0.45)] ${
+            pose === 'stand' && skinId === 'skin_cosmos_god'
+              ? 'scale-[1.48] origin-bottom'
+              : pose === 'stand' && skinId === 'skin_ma_thien_de'
+              ? 'scale-[1.2] origin-bottom'
+              : ''
+          }`}
         />
         {showHairWind && !hasAnimatedPose && (
           <img

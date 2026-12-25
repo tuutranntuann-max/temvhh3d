@@ -933,7 +933,7 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         </div>
 
         {/* BOTTOM-LEFT PLAYER */}
-        <div className="absolute left-[6%] sm:left-[12%] bottom-[4%] z-10 w-[30%] max-w-[210px] flex flex-col items-center">
+        <div className="absolute left-[6%] sm:left-[12%] bottom-[4%] z-10 w-[34%] max-w-[260px] flex flex-col items-center">
           <div className="absolute bottom-1 w-[80%] h-7 rounded-full bg-[#1a4d4c]/30 blur-md" />
           <motion.img
             src={playerImage}
@@ -948,7 +948,13 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
                 : { y: 0 }
             }
             transition={{ duration: 0.58 }}
-            className="w-full h-auto max-h-[245px] object-contain drop-shadow-[0_8px_18px_rgba(26,77,76,0.4)]"
+            className={`w-full h-auto max-h-[290px] object-contain drop-shadow-[0_8px_18px_rgba(26,77,76,0.4)] ${
+              user?.equippedSkin === 'skin_cosmos_god'
+                ? 'scale-[1.48] origin-bottom'
+                : user?.equippedSkin === 'skin_ma_thien_de'
+                ? 'scale-[1.2] origin-bottom'
+                : ''
+            }`}
           />
           <AnimatePresence>
             {floatingTag && floatingTag.target === 'player' && (
