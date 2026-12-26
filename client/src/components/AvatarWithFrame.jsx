@@ -9,7 +9,8 @@ const FRAME_META = {
   frame_astral: { image: '/assets/thuymac/frames/frame_astral.png', glow: 'rgba(168,85,247,0.75)', fx: 'spin_glow' },
   frame_phoenix: { image: null, glow: 'rgba(249,115,22,0.85)', fx: 'phoenix_wings' },
   frame_ink_dragon: { image: '/assets/thuymac/frames/frame_ink_dragon.gif', glow: 'rgba(148,163,184,0.7)', fx: 'ink_dragon' },
-  frame_cyber_titan: { image: '/assets/thuymac/frames/frame_cyber_titan.gif', glow: 'rgba(56,189,248,0.8)', fx: 'cyber_titan' }
+  frame_cyber_titan: { image: '/assets/thuymac/frames/frame_cyber_titan.gif', glow: 'rgba(56,189,248,0.8)', fx: 'cyber_titan' },
+  frame_aqua_dragon: { image: '/assets/thuymac/frames/frame_aqua_dragon.png', glow: 'rgba(20,184,166,0.85)', fx: 'aqua_dragon' }
 };
 
 export default function AvatarWithFrame({
@@ -116,11 +117,11 @@ export default function AvatarWithFrame({
             alt={frameId}
             className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[2.02] -translate-y-[15%] -translate-x-[2%]"
           />
-        ) : meta.fx === 'cyber_titan' ? (
+        ) : meta.fx === 'cyber_titan' || meta.fx === 'aqua_dragon' ? (
           <img
             src={meta.image}
             alt={frameId}
-            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[1.78] -translate-y-[4%]"
+            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[1.82] -translate-y-[4%]"
           />
         ) : (
           <motion.img

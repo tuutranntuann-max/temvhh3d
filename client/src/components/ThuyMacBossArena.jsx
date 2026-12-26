@@ -69,12 +69,17 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   const victoryTriggeredRef = useRef(false);
 
   const isVoidDragon = boss?.id === 'boss_void_thunder_dragon';
+  const isNineHeadDragon = boss?.id === 'boss_cuu_dau_long_xa';
   const bossImage = isVoidDragon
     ? (bossAnim === 'claw' || bossAnim === 'lunge_bite'
         ? (boss?.clawImage || '/assets/thuymac/bosses/boss_void_thunder_dragon_claw.gif')
         : bossAnim === 'breath'
         ? (boss?.castImage || '/assets/thuymac/bosses/boss_void_thunder_dragon_cast.gif')
         : (boss?.image || '/assets/thuymac/bosses/boss_void_thunder_dragon_idle.gif'))
+    : isNineHeadDragon
+    ? (bossAnim === 'claw' || bossAnim === 'lunge_bite' || bossAnim === 'breath'
+        ? (boss?.attackImage || '/assets/thuymac/bosses/boss_cuu_dau_long_xa_atk.png')
+        : (boss?.image || '/assets/thuymac/bosses/boss_cuu_dau_long_xa.png'))
     : (boss?.image || '/assets/thuymac/boss_ma_lang.png');
   const playerImage = getSkinAsset(user?.equippedSkin || 'skin_default', 'stand', '/assets/thuymac/cultivator_stand.png');
 
@@ -633,6 +638,18 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
           finishHit();
         }, 400);
       }
+      return;
+    }
+
+    if (isNineHeadDragon) {
+      setBattleText(`🐉 ${boss?.name} chín đầu cùng gầm, tung 【Cửu Đầu Hư Không Loạn Vũ】!`);
+      setBossAnim(moveIdx === 2 ? 'lunge_bite' : 'breath');
+      setTimeout(() => {
+        triggerWebpVfx('/assets/thuymac/vfx/cuu_dau_long_xa_vfx.gif', 'player', 1250);
+        vfx.rings.push({ x: PLAYER_POS.x, y: PLAYER_POS.y, startR: 20, endR: 160, color: '#8b5cf6', width: 9, life: 0.55, maxLife: 0.55 });
+        burstParticles(PLAYER_POS.x, PLAYER_POS.y, ['#8b5cf6', '#06b6d4', '#e0f2fe'], 42);
+        finishHit();
+      }, 380);
       return;
     }
 

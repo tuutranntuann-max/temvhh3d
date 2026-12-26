@@ -3289,7 +3289,8 @@ const GAME_AVATAR_FRAMES = [
   { id: 'frame_astral', name: 'Ma Pháp Tinh Tú', rarity: 'Tiên Phẩm', priceLinhThach: 1500, image: '/assets/thuymac/frames/frame_astral.png', fx: 'astral_spin', desc: 'Vòng tinh tú nguyệt luân xoay chuyển cùng tinh thể tím.' },
   { id: 'frame_phoenix', name: 'Phượng Hoàng Niết Bàn', rarity: 'Chí Tôn', priceLinhThach: 2500, image: null, fx: 'phoenix_wings', desc: 'Đôi Cánh Phượng Hoàng Lửa vỗ nhịp phát hào quang kim-đỏ rực rỡ!' },
   { id: 'frame_ink_dragon', name: 'Hắc Long Thủy Mặc', rarity: 'Tiên Phẩm', priceLinhThach: 100, image: '/assets/thuymac/frames/frame_ink_dragon.gif', fx: 'ink_dragon', desc: 'Khung avatar Hắc Long nét mực thủy mặc chuyển động (GIF).' },
-  { id: 'frame_cyber_titan', name: 'Chiến Giáp Cơ Lõi', rarity: 'Thần Thoại', priceLinhThach: 1600, image: '/assets/thuymac/frames/frame_cyber_titan.gif', fx: 'cyber_titan', desc: 'Khung cơ giáp Chiến Thần với bánh răng và lõi năng lượng xanh cam chuyển động (GIF).' }
+  { id: 'frame_cyber_titan', name: 'Chiến Giáp Cơ Lõi', rarity: 'Thần Thoại', priceLinhThach: 1600, image: '/assets/thuymac/frames/frame_cyber_titan.gif', fx: 'cyber_titan', desc: 'Khung cơ giáp Chiến Thần với bánh răng và lõi năng lượng xanh cam chuyển động (GIF).' },
+  { id: 'frame_aqua_dragon', name: 'Thanh Long Thủy Triều', rarity: 'Thần Thoại', priceLinhThach: 1500, image: '/assets/thuymac/frames/frame_aqua_dragon.png', fx: 'aqua_dragon', desc: 'Khung Thanh Long uốn lượn trên sóng nước bích ngọc cùng Huyền Vũ trấn thủ.' }
 ];
 
 const GAME_TABLE_SKINS = [

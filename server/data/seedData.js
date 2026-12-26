@@ -698,6 +698,26 @@ const BOSSES = [
     skills: ['void_thunder_vortex', 'void_thunder_burst', 'void_thunder_shatter', 'void_thunder_pillar'],
     description: 'Long Đế mang chiến giáp hư không và đôi cánh tinh thể thiên lôi, điều khiển 4 tuyệt kỹ lôi đình tím-lam hủy diệt mọi tu sĩ vượt cấp.',
     rewards: { exp: 650, linhThach: 85, danDuoc: 8, doKiepPhu: 3 }
+  },
+  {
+    id: 'boss_cuu_dau_long_xa',
+    group: 'Thần Thú & Cổ Vật',
+    modelType: 'nine_headed_serpent',
+    name: 'Cửu Đầu Long Xà',
+    title: 'Thái Cổ Cửu Đầu Yêu Hoàng',
+    image: '/assets/thuymac/bosses/boss_cuu_dau_long_xa.png',
+    attackImage: '/assets/thuymac/bosses/boss_cuu_dau_long_xa_atk.png',
+    minRealmId: 3,
+    recommendedPower: 2200,
+    maxHp: 11500,
+    attack: 340,
+    color: '#8b5cf6',
+    secondaryColor: '#06b6d4',
+    avatarEmoji: '🐉',
+    attackName: 'Cửu Đầu Hư Không Loạn Vũ',
+    skills: ['nine_head_vortex', 'serpent_fang_crush', 'abyssal_roar'],
+    description: 'Thái cổ yêu hoàng Cửu Đầu Long Xà với chín đầu rồng uốn lượn, phóng ra xoáy lôi đình hủy diệt từ hư không.',
+    rewards: { exp: 1150, linhThach: 130, danDuoc: 14, doKiepPhu: 5 }
   }
 ].sort((first, second) => first.recommendedPower - second.recommendedPower);
 
