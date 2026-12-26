@@ -10173,11 +10173,12 @@ if (fs.existsSync(CLIENT_DIST_DIR)) {
   });
 }
 
-initCloudDb()
-  .catch((err) => console.error('Cloud DB startup error:', err))
-  .finally(() => {
-    app.listen(PORT, () => {
-      loadDb();
-      console.log(`⚡ Tiên Giới Các Server đang chạy tại http://localhost:${PORT}`);
-    });
-  });
+app.listen(PORT, () => {
+  loadDb();
+  console.log(`⚡ Tiên Giới Các Server đang chạy tại http://localhost:${PORT}`);
+  initCloudDb()
+    .then(() => {
+      console.log('☁️ Cloud DB đồng bộ hoàn tất sau khi mở cổng.');
+    })
+    .catch((err) => console.error('Cloud DB startup error:', err));
+});
