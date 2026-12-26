@@ -401,47 +401,46 @@ export default function TuLuyenPage() {
         )}
       </AnimatePresence>
 
-      {/* ==================== TOP GLASS INK-WASH BAR ==================== */}
-      <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-[#f7f4ec]/90 backdrop-blur-md border-b border-[#d2c9b6]">
+      {/* ==================== TOP IMPERIAL DARK-GOLD BAR (MATCHING SCROLL THEME) ==================== */}
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-gradient-to-r from-[#17130f]/95 via-[#221b14]/95 to-[#17130f]/95 backdrop-blur-md border-b-2 border-[#c89b3c]/70 shadow-lg">
         <div className="flex items-center gap-3">
           <div
-            className="w-9 h-9 rounded-full bg-gradient-to-br from-[#1a4d4c] to-[#113133] text-[#f4e4bc] flex items-center justify-center font-bold text-lg shadow border border-[#c4933b]"
+            className="w-9 h-9 rounded-full bg-gradient-to-br from-[#8b2615] to-[#4a120a] text-[#fde68a] flex items-center justify-center font-bold text-lg shadow border-2 border-[#e2b857]"
             style={{ fontFamily: "'Charm', cursive" }}
           >
             仙
           </div>
           <div>
-            <div className="font-bold text-sm text-[#1f2e3a] leading-tight">
+            <div className="font-bold text-sm text-[#fef3c7] leading-tight">
               {user?.displayName || 'Đạo Hữu Vô Danh'}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#1a4d4c]">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#e2b857]">
               {currentRealm.name} • {currentSect ? currentSect.name : 'Tán Tu'}
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#faf7f0] border border-[#d6ccb6] text-xs font-bold text-[#8f6310] shadow-sm">
-            <Gem className="w-3.5 h-3.5 text-[#c4933b]" />
-            <span>Ngân Khố:</span>
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2a2118] border border-[#c89b3c]/60 text-xs font-bold text-[#fde68a] shadow-sm">
+            <img src="/assets/thuymac/items/linh_thach.png" alt="Linh Thạch" className="w-4 h-4 object-contain" />
             <span>{linhThach.toLocaleString('vi-VN')} Linh Thạch</span>
           </div>
           <Link
             to="/"
-            className="px-3 py-1.5 rounded-xl bg-[#2c3b42] hover:bg-[#1f2e3a] text-[#faf7f0] text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+            className="px-3 py-1.5 rounded-xl bg-[#2c241b] hover:bg-[#3a2f23] border border-[#c89b3c]/50 text-[#fef3c7] text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
           >
             ⬅️ Trang Truyện
           </Link>
           <button
             onClick={() => callGameApi('/api/game/checkin')}
             disabled={busy}
-            className="px-3 py-1.5 rounded-xl bg-[#1a4d4c] hover:bg-[#133b3a] text-[#faf7f0] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#8b2615] to-[#b45309] hover:from-[#991b1b] hover:to-[#d97706] border border-[#f59e0b]/60 text-[#fef3c7] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition shadow"
           >
             <CalendarCheck className="w-3.5 h-3.5" /> Điểm Danh
           </button>
           <button
             onClick={() => setShowRankingModal(true)}
-            className="px-3 py-1.5 rounded-xl bg-[#faf7f0] hover:bg-[#eae5d8] border border-[#cfc4ab] text-[#1f2e3a] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-[#2a2118] hover:bg-[#3a2e22] border border-[#c89b3c]/60 text-[#fde68a] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <Trophy className="w-3.5 h-3.5 text-[#c4933b]" /> Tiên Bảng &amp; NV
           </button>

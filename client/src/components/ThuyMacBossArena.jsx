@@ -33,7 +33,22 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
   const equippedMoves = equippedSkillIds
     .map((skillId) => learnedMoves.find((move) => move.id === skillId))
     .filter(Boolean);
+  const hasBlackDragonSkill =
+    user?.role === 'admin' ||
+    (Array.isArray(user?.thuyMac?.learnedSkills) && user.thuyMac.learnedSkills.includes('skill_black_dragon_slash'));
+  const blackDragonSecretMove = {
+    id: 'skill_black_dragon_slash',
+    name: 'Hắc Long Diệt Thiên Trảm',
+    sectName: 'Long Kiếm Tuyệt Học',
+    desc: 'Tuyệt kỹ rơi từ Boss (10%)! Triệu hồi Hắc Long Kiếm Khí trảm thiên.',
+    mpCost: 35,
+    cooldown: 3,
+    mult: 2.45,
+    color: '#eab308',
+    vfx: 'black_dragon_skill'
+  };
   const activeMoves = [
+    ...(hasBlackDragonSkill ? [blackDragonSecretMove] : []),
     ...equippedMoves,
     ...activeSect.moves
       .filter((move) => !equippedSkillIds.includes(move.id))
@@ -730,7 +745,15 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
         setImpactFlash(true);
         setTimeout(() => setImpactFlash(false), 180);
       }
-      if (move.vfx === 'cloud_slash') {
+      if (move.vfx === 'black_dragon_skill') {
+        triggerWebpVfx('/assets/thuymac/vfx/black_dragon_skill.gif', 'boss', 1350);
+        vfx.rings.push({ x: BOSS_POS.x, y: BOSS_POS.y, startR: 25, endR: 195, color: '#eab308', width: 10, life: 0.65, maxLife: 0.65 });
+        burstParticles(BOSS_POS.x, BOSS_POS.y, ['#eab308', '#111827', '#fef08a'], 54);
+      } else if (user?.equippedSkin === 'skin_black_dragon_emperor' && (move.mpCost || 0) === 0) {
+        triggerWebpVfx('/assets/thuymac/vfx/black_dragon_basic.png', 'boss', 950);
+        vfx.slashes.push({ kind: 'sword', x: BOSS_POS.x, y: BOSS_POS.y, angle: -0.4, radius: 120, color: '#eab308', glow: '#111827', life: 0.55, maxLife: 0.55 });
+        burstParticles(BOSS_POS.x, BOSS_POS.y, ['#eab308', '#1f2937', '#fef08a'], 34);
+      } else if (move.vfx === 'cloud_slash') {
         triggerWebpVfx('/assets/thuymac/vfx/anime-crescent-wave-slash.webp', 'boss', 1100);
         vfx.slashes.push({ kind: 'sword', x: BOSS_POS.x, y: BOSS_POS.y, angle: -0.35, radius: 110, color: '#38bdf8', glow: '#e0f2fe', life: 0.55, maxLife: 0.55 });
         burstParticles(BOSS_POS.x, BOSS_POS.y, ['#e0f2fe', '#38bdf8'], 30);

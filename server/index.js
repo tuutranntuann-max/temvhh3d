@@ -3290,7 +3290,9 @@ const GAME_AVATAR_FRAMES = [
   { id: 'frame_phoenix', name: 'Phượng Hoàng Niết Bàn', rarity: 'Chí Tôn', priceLinhThach: 2500, image: null, fx: 'phoenix_wings', desc: 'Đôi Cánh Phượng Hoàng Lửa vỗ nhịp phát hào quang kim-đỏ rực rỡ!' },
   { id: 'frame_ink_dragon', name: 'Hắc Long Thủy Mặc', rarity: 'Tiên Phẩm', priceLinhThach: 100, image: '/assets/thuymac/frames/frame_ink_dragon.gif', fx: 'ink_dragon', desc: 'Khung avatar Hắc Long nét mực thủy mặc chuyển động (GIF).' },
   { id: 'frame_cyber_titan', name: 'Chiến Giáp Cơ Lõi', rarity: 'Thần Thoại', priceLinhThach: 1600, image: '/assets/thuymac/frames/frame_cyber_titan.gif', fx: 'cyber_titan', desc: 'Khung cơ giáp Chiến Thần với bánh răng và lõi năng lượng xanh cam chuyển động (GIF).' },
-  { id: 'frame_aqua_dragon', name: 'Thanh Long Thủy Triều', rarity: 'Thần Thoại', priceLinhThach: 1500, image: '/assets/thuymac/frames/frame_aqua_dragon.png', fx: 'aqua_dragon', desc: 'Khung Thanh Long uốn lượn trên sóng nước bích ngọc cùng Huyền Vũ trấn thủ.' }
+  { id: 'frame_aqua_dragon', name: 'Thanh Long Thủy Triều', rarity: 'Thần Thoại', priceLinhThach: 1500, image: '/assets/thuymac/frames/frame_aqua_dragon.png', fx: 'aqua_dragon', desc: 'Khung Thanh Long uốn lượn trên sóng nước bích ngọc cùng Huyền Vũ trấn thủ.' },
+  { id: 'frame_naruto_kyuubi', name: 'Hỏa Ảnh Cửu Vĩ', rarity: 'Linh Phẩm', priceLinhThach: 600, image: '/assets/thuymac/frames/frame_naruto_kyuubi.webp', fx: 'pulse', desc: 'Khung Cửu Vĩ Hồ Ly rực lửa cam cùng Rasengan xanh dương.' },
+  { id: 'frame_pirate_king', name: 'Hải Tặc Mũ Rơm', rarity: 'Linh Phẩm', priceLinhThach: 600, image: '/assets/thuymac/frames/frame_pirate_king.webp', fx: 'shine', desc: 'Khung Vua Hải Tặc Mũ Rơm cùng tia sét Haki Bá Vương đỏ đen.' }
 ];
 
 const GAME_TABLE_SKINS = [
@@ -4294,12 +4296,27 @@ app.post('/api/game/boss/victory', requireAuth, (req, res) => {
       error: `Hãy đánh bại ${victory.nextBoss?.name || 'Yêu Vương trước'} trước khi khiêu chiến boss này.`
     });
   }
+  const rollBlackDragonDrop = () => {
+    req.user.thuyMac = req.user.thuyMac || {};
+    if (!Array.isArray(req.user.thuyMac.learnedSkills)) req.user.thuyMac.learnedSkills = [];
+    if (!req.user.thuyMac.learnedSkills.includes('skill_black_dragon_slash') && Math.random() < 0.10) {
+      req.user.thuyMac.learnedSkills.push('skill_black_dragon_slash');
+      saveDb();
+      return true;
+    }
+    return false;
+  };
+
   if (victory.status === 'already_defeated') {
+    const droppedSkill = rollBlackDragonDrop();
     return res.json({
       user: sanitizeUser(req.user),
       rewards: { exp: 0, linhThach: 0, danDuoc: 0, doKiepPhu: 0 },
       alreadyDefeated: true,
-      message: `Đạo hữu đã trảm diệt [${boss.name}] trước đó.`
+      droppedSkill: droppedSkill ? 'skill_black_dragon_slash' : null,
+      message: droppedSkill
+        ? `🐉 CƠ DUYÊN NGHỊCH THIÊN (10%)! Từ xác [${boss.name}] rơi ra tuyệt kỹ 【Hắc Long Diệt Thiên Trảm】! Đã lĩnh hội!`
+        : `Đạo hữu đã trảm diệt [${boss.name}] trước đó.`
     });
   }
 
@@ -4318,12 +4335,16 @@ app.post('/api/game/boss/victory', requireAuth, (req, res) => {
   req.user.items.doKiepPhu = (Number(req.user.items.doKiepPhu) || 0) + rewards.doKiepPhu;
   req.user.questCounts = req.user.questCounts || {};
   req.user.questCounts.boss = (req.user.questCounts.boss || 0) + 1;
+  const droppedSkill = rollBlackDragonDrop();
   saveDb();
 
   res.json({
     user: sanitizeUser(req.user),
     rewards,
-    message: `Đã trảm diệt [${boss.name}]! Thu hoạch +${rewards.exp} Tu Vi, +${rewards.linhThach} Linh Thạch, +${rewards.danDuoc} Đan Dược, +${rewards.doKiepPhu} Độ Kiếp Phù!`
+    droppedSkill: droppedSkill ? 'skill_black_dragon_slash' : null,
+    message: droppedSkill
+      ? `🏆 Toàn thắng [${boss.name}]! +${rewards.exp} Tu Vi, +${rewards.linhThach} Linh Thạch & RƠI TUYỆT KỸ 【Hắc Long Diệt Thiên Trảm】 (10%)!`
+      : `🏆 Toàn thắng [${boss.name}]! Nhận +${rewards.exp} Tu Vi, +${rewards.linhThach} Linh Thạch, +${rewards.danDuoc} Đan Dược, +${rewards.doKiepPhu} Độ Kiếp Phù!`
   });
 });
 
