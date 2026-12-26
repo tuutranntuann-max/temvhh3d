@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../api';
+import RewardScrollModal, { isRewardMessage } from '../components/RewardScrollModal';
 
 const AppContext = createContext(null);
 
@@ -21,11 +22,15 @@ export function AppProvider({ children }) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [toasts, setToasts] = useState([]);
+  const [rewardScroll, setRewardScroll] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mobileSimulator, setMobileSimulator] = useState(false);
 
   const showToast = useCallback((message, type = 'success') => {
     const id = Date.now() + Math.random();
+    if (isRewardMessage(message, type)) {
+      setRewardScroll({ id, message });
+    }
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -262,6 +267,7 @@ export function AppProvider({ children }) {
       }}
     >
       {children}
+      <RewardScrollModal reward={rewardScroll} onClose={() => setRewardScroll(null)} />
     </AppContext.Provider>
   );
 }
