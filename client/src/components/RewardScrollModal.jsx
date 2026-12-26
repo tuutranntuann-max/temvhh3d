@@ -2,12 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 
-const TOTAL_OPEN_FRAMES = 8; // 01 -> 08 unroll
-const TOTAL_FRAMES = 12;     // 09 -> 12 roll up
-
-const FRAME_URLS = Array.from({ length: TOTAL_FRAMES }, (_, i) =>
-  `/assets/thuymac/scroll/frame_${String(i + 1).padStart(2, '0')}.png`
+const OPEN_FRAMES = 16;
+const OPEN_FRAME_URLS = Array.from({ length: OPEN_FRAMES }, (_, i) =>
+  `/assets/thuymac/scroll/open_${String(i + 1).padStart(2, '0')}.png`
 );
+const IDLE_SCROLL_URL = '/assets/thuymac/scroll/scroll_idle.gif';
 
 export function isRewardMessage(message, type = 'success') {
   if (!message || typeof message !== 'string') return false;
@@ -30,15 +29,15 @@ export default function RewardScrollModal({ reward, onClose }) {
   const [frame, setFrame] = useState(1);
   const [phase, setPhase] = useState('opening'); // 'opening' | 'open' | 'closing'
 
-  // Preload all 12 frames once
+  // Preload all 16 HD frames + idle GIF once
   useEffect(() => {
-    FRAME_URLS.forEach((src) => {
+    [...OPEN_FRAME_URLS, IDLE_SCROLL_URL].forEach((src) => {
       const img = new Image();
       img.src = src;
     });
   }, []);
 
-  // Unroll animation (01 -> 08) when reward arrives
+  // Unroll animation (01 -> 16) when reward arrives
   useEffect(() => {
     if (!reward) return;
     setFrame(1);
@@ -46,31 +45,31 @@ export default function RewardScrollModal({ reward, onClose }) {
     let current = 1;
     const timer = setInterval(() => {
       current += 1;
-      if (current >= TOTAL_OPEN_FRAMES) {
-        setFrame(TOTAL_OPEN_FRAMES);
+      if (current >= OPEN_FRAMES) {
+        setFrame(OPEN_FRAMES);
         setPhase('open');
         clearInterval(timer);
       } else {
         setFrame(current);
       }
-    }, 62);
+    }, 48);
     return () => clearInterval(timer);
   }, [reward?.id]);
 
   const handleClose = () => {
     if (phase === 'closing') return;
     setPhase('closing');
-    let current = 9;
-    setFrame(9);
+    let current = OPEN_FRAMES;
+    setFrame(OPEN_FRAMES);
     const timer = setInterval(() => {
-      current += 1;
-      if (current > TOTAL_FRAMES) {
+      current -= 2;
+      if (current < 1) {
         clearInterval(timer);
         onClose?.();
       } else {
         setFrame(current);
       }
-    }, 58);
+    }, 45);
   };
 
   if (!reward) return null;
@@ -90,16 +89,16 @@ export default function RewardScrollModal({ reward, onClose }) {
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-[560px] aspect-[16/10] flex items-center justify-center"
+          className="relative w-full max-w-[540px] aspect-square flex items-center justify-center -mt-12"
         >
-          {/* 12-Frame Transparent Scroll Sprite */}
+          {/* 16-Frame HD Transparent Scroll Sprite (open_01..16 -> scroll_idle.gif) */}
           <img
-            src={FRAME_URLS[Math.max(0, Math.min(TOTAL_FRAMES - 1, frame - 1))]}
+            src={phase === 'open' ? IDLE_SCROLL_URL : OPEN_FRAME_URLS[Math.max(0, Math.min(OPEN_FRAMES - 1, frame - 1))]}
             alt="Cuốn Kinh Thư Phần Thưởng"
             className="w-full h-full object-contain drop-shadow-[0_18px_35px_rgba(245,158,11,0.45)] pointer-events-none"
           />
 
-          {/* Parchment Content Overlay (only visible when scroll is fully open at frame 08) */}
+          {/* Parchment Content Overlay (aligned with the scroll parchment in the lower half of the 1:1 HD canvas) */}
           <AnimatePresence>
             {phase === 'open' && (
               <motion.div
@@ -107,7 +106,7 @@ export default function RewardScrollModal({ reward, onClose }) {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 transition={{ duration: 0.22 }}
-                className="absolute inset-0 flex flex-col items-center justify-center px-[18%] py-[14%] text-center"
+                className="absolute inset-x-[23%] top-[43%] bottom-[19%] flex flex-col items-center justify-center text-center"
               >
                 <div className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#8c3b14]">
                   <Sparkles className="w-3.5 h-3.5 text-amber-600" />
