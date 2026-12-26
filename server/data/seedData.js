@@ -718,6 +718,25 @@ const BOSSES = [
     skills: ['nine_head_vortex', 'serpent_fang_crush', 'abyssal_roar'],
     description: 'Thái cổ yêu hoàng Cửu Đầu Long Xà với chín đầu rồng uốn lượn, phóng ra xoáy lôi đình hủy diệt từ hư không.',
     rewards: { exp: 1150, linhThach: 130, danDuoc: 14, doKiepPhu: 5 }
+  },
+  {
+    id: 'boss_co_mon_long_thu',
+    group: 'Tà Dị & Hư Không',
+    modelType: 'gate_bone_dragon',
+    name: 'Cổ Môn Hài Cốt Long Thú',
+    title: 'Trấn Thủ U Minh Cổ Môn',
+    image: '/assets/thuymac/bosses/boss_co_mon_long_thu.png',
+    minRealmId: 4,
+    recommendedPower: 3800,
+    maxHp: 19500,
+    attack: 520,
+    color: '#d97706',
+    secondaryColor: '#64748b',
+    avatarEmoji: '💀',
+    attackName: 'Cổ Môn Trấn Hồn Trảo',
+    skills: ['ancient_gate_claw', 'bone_flame_breath', 'abyss_gate_crush'],
+    description: 'Hung thú hài cốt mang trên lưng cánh Cổ Môn Hoàng Kim và đầu rồng cổ đại, trấn giữ lối vào U Minh Giới.',
+    rewards: { exp: 1950, linhThach: 210, danDuoc: 20, doKiepPhu: 7 }
   }
 ].sort((first, second) => first.recommendedPower - second.recommendedPower);
 
