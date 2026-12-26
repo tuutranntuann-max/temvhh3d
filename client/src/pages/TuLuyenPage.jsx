@@ -1413,15 +1413,18 @@ export default function TuLuyenPage() {
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       {[
-                        { action: 'tay_tuy', title: 'Tẩy Tủy Dịch Cốt', cost: 20, desc: '+2 Căn Cốt, +2 Ngộ Tính, +1 Khí Vận, +2 Tâm Cảnh.' },
-                        { action: 'craft_dan', title: 'Luyện Tụ Khí Đan', cost: 30, desc: 'Thu hoạch +1~2 Đan Dược theo Ngộ Tính.' },
-                        { action: 'extend_life', title: 'Thọ Nguyên Đan', cost: 40, desc: 'Tăng giới hạn Thọ Nguyên thêm +30 năm.' },
-                        { action: 'craft_phu', title: 'Vẽ Độ Kiếp Phù', cost: 60, desc: 'Chế tạo +1 Độ Kiếp Phù hộ thân độ kiếp.' }
+                        { action: 'tay_tuy', icon: '/assets/thuymac/items/tay_tuy_dan.png', title: 'Tẩy Tủy Dịch Cốt', cost: 20, desc: '+2 Căn Cốt, +2 Ngộ Tính, +1 Khí Vận, +2 Tâm Cảnh.' },
+                        { action: 'craft_dan', icon: '/assets/thuymac/items/dan_duoc.png', title: 'Luyện Tụ Khí Đan', cost: 30, desc: 'Thu hoạch +1~2 Đan Dược theo Ngộ Tính.' },
+                        { action: 'extend_life', icon: '/assets/thuymac/items/tho_nguyen_dan.png', title: 'Thọ Nguyên Đan', cost: 40, desc: 'Tăng giới hạn Thọ Nguyên thêm +30 năm.' },
+                        { action: 'craft_phu', icon: '/assets/thuymac/items/do_kiep_phu.png', title: 'Vẽ Độ Kiếp Phù', cost: 60, desc: 'Chế tạo +1 Độ Kiếp Phù hộ thân độ kiếp.' }
                       ].map((it) => (
                         <div key={it.action} className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-4 flex flex-col justify-between">
                           <div>
-                            <div className="font-bold text-sm text-[#1f2e3a]">{it.title}</div>
-                            <p className="text-xs text-[#5e7180] mt-1">{it.desc}</p>
+                            <div className="flex items-center gap-2.5">
+                              <img src={it.icon} alt={it.title} className="w-10 h-10 object-contain drop-shadow" />
+                              <div className="font-bold text-sm text-[#1f2e3a]">{it.title}</div>
+                            </div>
+                            <p className="text-xs text-[#5e7180] mt-1.5">{it.desc}</p>
                           </div>
                           <button
                             onClick={() => callGameApi('/api/game/thuymac/upgrade', { action: it.action })}
@@ -1775,9 +1778,10 @@ export default function TuLuyenPage() {
                       </div>
                       <button
                         onClick={() => setActiveView('pvp_pk')}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-extrabold shadow cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-extrabold shadow inline-flex items-center gap-2 cursor-pointer"
                       >
-                        ⚔️ Đấu Pháp PK (Ghép Trận Người vs Người)
+                        <img src="/assets/thuymac/items/chien_lenh_pk.png" alt="PK" className="w-5 h-5 object-contain" />
+                        <span>Đấu Pháp PK (Ghép Trận Người vs Người)</span>
                       </button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -141,11 +141,13 @@ export default function HerbAlchemyStudio({ user, onRefresh, onToast }) {
         </div>
 
         <div className="flex items-center gap-3 text-xs font-bold">
-          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-            🌿 Linh Thảo: {garden?.herbs || 0}
+          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1.5">
+            <img src="/assets/thuymac/items/linh_thao.png" alt="Linh Thảo" className="w-4 h-4 object-contain" />
+            Linh Thảo: {garden?.herbs || 0}
           </span>
-          <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
-            💊 Đan Dược: {user?.items?.danDuoc || 0}
+          <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 inline-flex items-center gap-1.5">
+            <img src="/assets/thuymac/items/dan_duoc.png" alt="Đan Dược" className="w-4 h-4 object-contain" />
+            Đan Dược: {user?.items?.danDuoc || 0}
           </span>
         </div>
       </div>

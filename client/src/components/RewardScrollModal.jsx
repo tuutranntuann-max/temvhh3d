@@ -25,6 +25,19 @@ function getScrollTitle(message = '') {
   return '✨ THU HOẠCH TU VI & VẬT PHẨM';
 }
 
+function getRewardIcon(message = '') {
+  if (/mã quà|gift\s*code|code/i.test(message)) return '/assets/thuymac/items/tui_can_khon.png';
+  if (/độ kiếp phù/i.test(message)) return '/assets/thuymac/items/do_kiep_phu.png';
+  if (/linh thảo|thu hoạch/i.test(message)) return '/assets/thuymac/items/linh_thao.png';
+  if (/tẩy tủy/i.test(message)) return '/assets/thuymac/items/tay_tuy_dan.png';
+  if (/thọ nguyên/i.test(message)) return '/assets/thuymac/items/tho_nguyen_dan.png';
+  if (/đan dược|luyện đan/i.test(message)) return '/assets/thuymac/items/dan_duoc.png';
+  if (/token|tiên ngọc/i.test(message)) return '/assets/thuymac/items/tien_ngoc.png';
+  if (/linh thạch/i.test(message)) return '/assets/thuymac/items/linh_thach.png';
+  if (/pk/i.test(message)) return '/assets/thuymac/items/chien_lenh_pk.png';
+  return '/assets/thuymac/items/tu_vi.png';
+}
+
 export default function RewardScrollModal({ reward, onClose }) {
   const [frame, setFrame] = useState(1);
   const [phase, setPhase] = useState('opening'); // 'opening' | 'open' | 'closing'
@@ -108,7 +121,12 @@ export default function RewardScrollModal({ reward, onClose }) {
                 transition={{ duration: 0.22 }}
                 className="absolute inset-x-[23%] top-[43%] bottom-[19%] flex flex-col items-center justify-center text-center"
               >
-                <div className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#8c3b14]">
+                <img
+                  src={getRewardIcon(reward.message)}
+                  alt="Vật phẩm"
+                  className="w-12 h-12 sm:w-14 sm:h-14 object-contain drop-shadow-[0_4px_12px_rgba(245,158,11,0.65)] mb-1"
+                />
+                <div className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#8c3b14]">
                   <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                   <span>{title}</span>
                   <Sparkles className="w-3.5 h-3.5 text-amber-600" />
