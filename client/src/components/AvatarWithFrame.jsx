@@ -127,25 +127,16 @@ export default function AvatarWithFrame({
             className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[1.82] -translate-y-[4%]"
           />
         ) : meta.fx === 'aqua_dragon' ? (
-          <motion.img
+          <img
             src={meta.image}
             alt={frameId}
-            animate={{
-              scale: [1.34, 1.39, 1.34],
-              filter: [
-                'drop-shadow(0 0 6px rgba(20,184,166,0.75))',
-                'drop-shadow(0 0 14px rgba(56,189,248,0.95))',
-                'drop-shadow(0 0 6px rgba(20,184,166,0.75))'
-              ]
-            }}
-            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none"
+            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[2.18] -translate-x-[4%] -translate-y-[10%]"
           />
         ) : meta.fx === 'phoenix_fire' ? (
           <img
             src={meta.image}
             alt={frameId}
-            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[1.85]"
+            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[2.38] -translate-x-[12%] -translate-y-[8%]"
           />
         ) : (
           <motion.img
