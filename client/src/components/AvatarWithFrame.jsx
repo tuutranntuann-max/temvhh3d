@@ -10,7 +10,7 @@ const FRAME_META = {
   frame_phoenix: { image: null, glow: 'rgba(249,115,22,0.85)', fx: 'phoenix_wings' },
   frame_ink_dragon: { image: '/assets/thuymac/frames/frame_ink_dragon.gif', glow: 'rgba(148,163,184,0.7)', fx: 'ink_dragon' },
   frame_cyber_titan: { image: '/assets/thuymac/frames/frame_cyber_titan.gif', glow: 'rgba(56,189,248,0.8)', fx: 'cyber_titan' },
-  frame_aqua_dragon: { image: '/assets/thuymac/frames/frame_aqua_dragon.png', glow: 'rgba(20,184,166,0.85)', fx: 'aqua_dragon' },
+  frame_aqua_dragon: { image: '/assets/thuymac/frames/frame_aqua_dragon.gif', glow: 'rgba(20,184,166,0.85)', fx: 'aqua_dragon' },
   frame_naruto_kyuubi: { image: '/assets/thuymac/frames/frame_naruto_kyuubi.webp', glow: 'rgba(249,115,22,0.85)', fx: 'pulse' },
   frame_pirate_king: { image: '/assets/thuymac/frames/frame_pirate_king.webp', glow: 'rgba(234,179,8,0.85)', fx: 'shine' },
   frame_phoenix_fire: { image: '/assets/thuymac/frames/frame_phoenix_fire.gif', glow: 'rgba(249,115,22,0.9)', fx: 'phoenix_fire' }
