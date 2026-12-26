@@ -3292,7 +3292,8 @@ const GAME_AVATAR_FRAMES = [
   { id: 'frame_cyber_titan', name: 'Chiến Giáp Cơ Lõi', rarity: 'Thần Thoại', priceLinhThach: 1600, image: '/assets/thuymac/frames/frame_cyber_titan.gif', fx: 'cyber_titan', desc: 'Khung cơ giáp Chiến Thần với bánh răng và lõi năng lượng xanh cam chuyển động (GIF).' },
   { id: 'frame_aqua_dragon', name: 'Thanh Long Thủy Triều', rarity: 'Thần Thoại', priceLinhThach: 1500, image: '/assets/thuymac/frames/frame_aqua_dragon.png', fx: 'aqua_dragon', desc: 'Khung Thanh Long uốn lượn trên sóng nước bích ngọc cùng Huyền Vũ trấn thủ.' },
   { id: 'frame_naruto_kyuubi', name: 'Hỏa Ảnh Cửu Vĩ', rarity: 'Linh Phẩm', priceLinhThach: 600, image: '/assets/thuymac/frames/frame_naruto_kyuubi.webp', fx: 'pulse', desc: 'Khung Cửu Vĩ Hồ Ly rực lửa cam cùng Rasengan xanh dương.' },
-  { id: 'frame_pirate_king', name: 'Hải Tặc Mũ Rơm', rarity: 'Linh Phẩm', priceLinhThach: 600, image: '/assets/thuymac/frames/frame_pirate_king.webp', fx: 'shine', desc: 'Khung Vua Hải Tặc Mũ Rơm cùng tia sét Haki Bá Vương đỏ đen.' }
+  { id: 'frame_pirate_king', name: 'Hải Tặc Mũ Rơm', rarity: 'Linh Phẩm', priceLinhThach: 600, image: '/assets/thuymac/frames/frame_pirate_king.webp', fx: 'shine', desc: 'Khung Vua Hải Tặc Mũ Rơm cùng tia sét Haki Bá Vương đỏ đen.' },
+  { id: 'frame_phoenix_fire', name: 'Phượng Hoàng Hỏa Dực', rarity: 'Chí Tôn', priceLinhThach: 2200, image: '/assets/thuymac/frames/frame_phoenix_fire.gif', fx: 'phoenix_fire', desc: 'Khung vòng lửa Phượng Hoàng với đôi cánh lửa vỗ nhịp chuyển động (GIF 16F).' }
 ];
 
 const GAME_TABLE_SKINS = [
