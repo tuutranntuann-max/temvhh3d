@@ -69,21 +69,21 @@ function AppShell() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0f1014]">
-      <TopMarqueeBanner />
-      <Navbar />
+      {!isGameFullscreen && <TopMarqueeBanner />}
+      {!isGameFullscreen && <Navbar />}
       <main
         className={
           isGameFullscreen
-            ? 'flex-1 w-full max-w-none px-0 sm:px-2 pt-1 pb-2'
+            ? 'flex-1 w-full max-w-none p-0 min-h-screen'
             : 'flex-1 w-full max-w-[1340px] mx-auto px-4 pt-6 pb-20'
         }
       >
         <AnimatedRoutes />
       </main>
       <AuthModal />
-      <FloatingTuLuyenOrb />
-      <AiSupportAssistant notify={notify} />
-      {!isSharedRoom && <SocialChatDock />}
+      {!isGameFullscreen && <FloatingTuLuyenOrb />}
+      {!isGameFullscreen && <AiSupportAssistant notify={notify} />}
+      {!isSharedRoom && !isGameFullscreen && <SocialChatDock />}
 
       {/* Toast Notifications */}
       <div className="fixed top-20 right-4 z-50 space-y-2 max-w-sm pointer-events-none">

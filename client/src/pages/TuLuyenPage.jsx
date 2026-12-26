@@ -426,6 +426,12 @@ export default function TuLuyenPage() {
             <span>Ngân Khố:</span>
             <span>{linhThach.toLocaleString('vi-VN')} Linh Thạch</span>
           </div>
+          <Link
+            to="/"
+            className="px-3 py-1.5 rounded-xl bg-[#2c3b42] hover:bg-[#1f2e3a] text-[#faf7f0] text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+          >
+            ⬅️ Trang Truyện
+          </Link>
           <button
             onClick={() => callGameApi('/api/game/checkin')}
             disabled={busy}
