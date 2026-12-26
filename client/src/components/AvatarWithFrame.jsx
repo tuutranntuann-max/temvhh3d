@@ -145,7 +145,7 @@ export default function AvatarWithFrame({
           <img
             src={meta.image}
             alt={frameId}
-            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[3.05] translate-x-[11%] -translate-y-[9%]"
+            className="absolute inset-0 z-20 w-full h-full object-contain pointer-events-none scale-[1.85]"
           />
         ) : (
           <motion.img

@@ -725,7 +725,7 @@ const BOSSES = [
     modelType: 'gate_bone_dragon',
     name: 'Cổ Môn Hài Cốt Long Thú',
     title: 'Trấn Thủ U Minh Cổ Môn',
-    image: '/assets/thuymac/bosses/boss_co_mon_long_thu.png',
+    image: '/assets/thuymac/bosses/boss_co_mon_long_thu.gif',
     minRealmId: 4,
     recommendedPower: 3800,
     maxHp: 19500,
