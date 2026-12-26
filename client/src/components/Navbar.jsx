@@ -238,7 +238,8 @@ export default function Navbar() {
                 className="hidden lg:flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-gradient-to-r from-[#241f14] to-[#1c202d] border border-amber-500/35 hover:border-amber-400 transition"
               >
                 <span className="text-xs font-extrabold text-amber-300">
-                  💎 {(user.items?.linhThach || 0).toLocaleString('vi-VN')}
+                  <img src="/assets/thuymac/items/linh_thach.png" alt="Linh Thạch" className="w-4 h-4 object-contain inline-block mr-1 align-middle" />
+                  {(user.items?.linhThach || 0).toLocaleString('vi-VN')}
                 </span>
                 <span className="w-5 h-5 rounded-full bg-amber-500 text-[#111216] flex items-center justify-center">
                   <Plus className="w-3 h-3 stroke-[3]" />
@@ -414,7 +415,8 @@ export default function Navbar() {
                         <div className="space-y-1 text-xs font-bold">
                           <p className="text-[#f59e0b]">✨ Tu Vi: {(user.exp || 0).toLocaleString('vi-VN')}</p>
                           <p className="text-[#fbbf24]">
-                            💎 Tinh Thạch: {(user.items?.linhThach || 0).toLocaleString('vi-VN')}
+                            <img src="/assets/thuymac/items/linh_thach.png" alt="Linh Thạch" className="w-4 h-4 object-contain inline-block mr-1 align-middle" />
+                            Tinh Thạch: {(user.items?.linhThach || 0).toLocaleString('vi-VN')}
                           </p>
                           <p className="text-emerald-400">🟢 Tiên Ngọc: {tienNgoc.toLocaleString('vi-VN')}</p>
                         </div>

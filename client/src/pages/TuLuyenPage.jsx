@@ -1347,9 +1347,9 @@ export default function TuLuyenPage() {
                     </p>
                   </div>
                   <div className="flex gap-3 text-xs font-bold">
-                    <span>💎 {linhThach.toLocaleString('vi-VN')}</span>
-                    <span>🧪 {danDuoc} Đan</span>
-                    <span>📜 {doKiepPhu} Phù</span>
+                    <span className="inline-flex items-center gap-1"><img src="/assets/thuymac/items/linh_thach.png" alt="LT" className="w-4 h-4 object-contain" /> {linhThach.toLocaleString('vi-VN')}</span>
+                    <span className="inline-flex items-center gap-1"><img src="/assets/thuymac/items/dan_duoc.png" alt="Đan" className="w-4 h-4 object-contain" /> {danDuoc} Đan</span>
+                    <span className="inline-flex items-center gap-1"><img src="/assets/thuymac/items/do_kiep_phu.png" alt="Phù" className="w-4 h-4 object-contain" /> {doKiepPhu} Phù</span>
                   </div>
                 </div>
 
@@ -1383,11 +1383,11 @@ export default function TuLuyenPage() {
                 {bagTab === 'dan_duoc' && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-5 space-y-2">
-                      <div className="font-bold text-base text-[#1a4d4c]">💎 Linh Thạch ({linhThach.toLocaleString('vi-VN')})</div>
+                      <div className="font-bold text-base text-[#1a4d4c] flex items-center gap-2"><img src="/assets/thuymac/items/linh_thach.png" alt="Linh Thạch" className="w-7 h-7 object-contain" /> Linh Thạch ({linhThach.toLocaleString('vi-VN')})</div>
                       <p className="text-xs text-[#5e7180]">Tiền tệ linh khí tối cao của TEMV, dùng cho Tụ Linh Trận, Luyện Đan, Công Pháp &amp; Mô Phỏng.</p>
                     </div>
                     <div className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-5 space-y-3">
-                      <div className="font-bold text-base text-[#2f6f5e]">🧪 Tụ Khí Đan ({danDuoc} viên)</div>
+                      <div className="font-bold text-base text-[#2f6f5e] flex items-center gap-2"><img src="/assets/thuymac/items/dan_duoc.png" alt="Tụ Khí Đan" className="w-7 h-7 object-contain" /> Tụ Khí Đan ({danDuoc} viên)</div>
                       <p className="text-xs text-[#5e7180]">Phục dụng lập tức gia tăng lượng lớn Tu Vi hoặc tích trữ để Độ Kiếp.</p>
                       <button
                         onClick={() => callGameApi('/api/game/use-pill')}
@@ -1398,7 +1398,7 @@ export default function TuLuyenPage() {
                       </button>
                     </div>
                     <div className="rounded-2xl bg-[#faf7f0] border border-[#cfc4ab] p-5 space-y-2">
-                      <div className="font-bold text-base text-[#a63d2d]">📜 Độ Kiếp Phù ({doKiepPhu} lá)</div>
+                      <div className="font-bold text-base text-[#a63d2d] flex items-center gap-2"><img src="/assets/thuymac/items/do_kiep_phu.png" alt="Độ Kiếp Phù" className="w-7 h-7 object-contain" /> Độ Kiếp Phù ({doKiepPhu} lá)</div>
                       <p className="text-xs text-[#5e7180]">Bùa hộ thân thượng cổ giúp chống đỡ Thiên Lôi khi đột phá đại cảnh giới.</p>
                     </div>
                   </div>
