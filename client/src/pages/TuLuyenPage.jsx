@@ -1408,8 +1408,8 @@ export default function TuLuyenPage() {
                   <div className="space-y-5">
                     <HerbAlchemyStudio
                       user={user}
-                      onRefresh={refreshUser}
-                      onToast={(msg) => setToast(msg)}
+                      onRefresh={refreshContent}
+                      onToast={(msg) => showToast(msg)}
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       {[
@@ -1870,8 +1870,8 @@ export default function TuLuyenPage() {
               <div className="relative flex-1 p-4 sm:p-6 pb-28">
                 <PvpPkArena
                   user={user}
-                  onRefresh={refreshUser}
-                  onToast={(msg) => setToast(msg)}
+                  onRefresh={refreshContent}
+                  onToast={(msg) => showToast(msg)}
                 />
               </div>
             )}
