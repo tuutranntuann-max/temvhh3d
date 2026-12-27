@@ -3412,6 +3412,7 @@ app.get('/api/game/config', (_req, res) => {
     techniques: THUY_MAC_TECHNIQUES,
     talents: THUY_MAC_TALENTS,
     sects: THUY_MAC_SECTS,
+    sectLeaders: db.sectLeaders || {},
     gameMaintenance: getGameMaintenance(db),
     leaderboard
   });
@@ -3800,68 +3801,99 @@ app.post('/api/game/use-pill', requireAuth, (req, res) => {
 });
 
 app.post('/api/game/breakthrough', requireAuth, (req, res) => {
-  const realmProgress = ensureRealmProgress(req.user, REALMS);
-  const nextRealm = REALMS[req.user.realmId + 1];
-
-  if (!nextRealm) {
+  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+  let realmProgress = ensureRealmProgress(req.user, REALMS);
+  if (!REALMS[req.user.realmId + 1]) {
     return res.status(400).json({ error: 'Đạo hữu đã đạt tới Đế Hư Không tối thượng!' });
   }
 
-  if (!realmProgress.isPeak) {
-    const expRequired = realmProgress.nextExpRequired;
-    if (req.user.exp < expRequired) {
-      return res.status(400).json({
-        error: `Tu vi chưa đủ đột phá tiểu cảnh giới! Cần ${expRequired} Tu Vi (hiện có ${req.user.exp}).`
-      });
+  let subLevelsGained = 0;
+  let majorRealmsGained = 0;
+  let lastMajorRealm = null;
+  let blockedByItemsMsg = '';
+
+  // Auto-breakthrough ALL affordable sub-realms & major realms in ONE click based on current EXP!
+  let safety = 0;
+  while (safety < 1200) {
+    safety += 1;
+    realmProgress = ensureRealmProgress(req.user, REALMS);
+    const nextRealm = REALMS[req.user.realmId + 1];
+    if (!nextRealm) break;
+
+    if (!realmProgress.isPeak) {
+      const expRequired = Math.max(1, Number(realmProgress.nextExpRequired) || 1);
+      if ((Number(req.user.exp) || 0) >= expRequired) {
+        req.user.exp = (Number(req.user.exp) || 0) - expRequired;
+        req.user.realmSubrealmIndex += 1;
+        subLevelsGained += 1;
+        continue;
+      }
+      break;
     }
 
-    req.user.exp -= expRequired;
-    req.user.realmSubrealmIndex += 1;
-    saveDb();
-    const updatedProgress = ensureRealmProgress(req.user, REALMS);
-    return res.json({
-      success: true,
-      realmProgress: updatedProgress,
-      user: sanitizeUser(req.user),
-      message: `Đột phá thành công ${updatedProgress.stageName}, ${updatedProgress.star} sao!`
-    });
+    // At peak: attempt major realm tribulation if materials suffice
+    const reqItems = nextRealm.itemsRequired || {};
+    const needLT = reqItems.linhThach || 0;
+    const needDan = reqItems.danDuoc || 0;
+    const needPhu = reqItems.doKiepPhu || 0;
+    if (
+      (req.user.items.linhThach || 0) >= needLT &&
+      (req.user.items.danDuoc || 0) >= needDan &&
+      (req.user.items.doKiepPhu || 0) >= needPhu
+    ) {
+      req.user.items.linhThach -= needLT;
+      req.user.items.danDuoc -= needDan;
+      req.user.items.doKiepPhu -= needPhu;
+      req.user.realmId += 1;
+      req.user.realmSubrealmIndex = 0;
+      majorRealmsGained += 1;
+      lastMajorRealm = nextRealm;
+      continue;
+    }
+    blockedByItemsMsg = `Đạt đỉnh phong ${REALMS[req.user.realmId]?.name || ''}! Thiếu vật phẩm Độ Kiếp lên ${nextRealm.name}: cần ${needLT} Linh Thạch, ${needDan} Đan Dược, ${needPhu} Độ Kiếp Phù.`;
+    break;
   }
 
-  const reqItems = nextRealm.itemsRequired || {};
-  req.user.items = req.user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
-  if (
-    (req.user.items.linhThach || 0) < (reqItems.linhThach || 0) ||
-    (req.user.items.danDuoc || 0) < (reqItems.danDuoc || 0) ||
-    (req.user.items.doKiepPhu || 0) < (reqItems.doKiepPhu || 0)
-  ) {
+  if (subLevelsGained === 0 && majorRealmsGained === 0) {
+    if (blockedByItemsMsg) {
+      return res.status(400).json({ error: blockedByItemsMsg });
+    }
     return res.status(400).json({
-      error: `Thiếu vật phẩm Độ Kiếp! Cần ${reqItems.linhThach} Linh Thạch, ${reqItems.danDuoc} Đan Dược, ${reqItems.doKiepPhu} Độ Kiếp Phù.`
+      error: `Tu vi chưa đủ đột phá tiểu cảnh giới! Cần ${realmProgress.nextExpRequired} Tu Vi (hiện có ${req.user.exp}).`
     });
   }
 
-  req.user.items.linhThach -= reqItems.linhThach || 0;
-  req.user.items.danDuoc -= reqItems.danDuoc || 0;
-  req.user.items.doKiepPhu -= reqItems.doKiepPhu || 0;
-  req.user.realmId += 1;
-  req.user.realmSubrealmIndex = 0;
+  const finalProgress = ensureRealmProgress(req.user, REALMS);
+  const finalRealm = REALMS[req.user.realmId] || REALMS[0];
 
-  const db = loadDb();
-  db.notifications.unshift({
-    id: `notif_${Date.now()}`,
-    userId: req.user.id,
-    title: `⚡ Độ Kiếp Thành Công: ${nextRealm.name}!`,
-    message: `Chúc mừng đạo hữu vượt qua Thiên Lôi Cửu Trọng, chính thức bước vào cảnh giới [${nextRealm.stepName} - ${nextRealm.name}]!`,
-    type: 'game',
-    createdAt: new Date().toISOString(),
-    readBy: []
-  });
+  if (majorRealmsGained > 0 && lastMajorRealm) {
+    const db = loadDb();
+    db.notifications.unshift({
+      id: `notif_${Date.now()}`,
+      userId: req.user.id,
+      title: `Độ Kiếp Thành Công: ${finalRealm.name}!`,
+      message: `Chúc mừng đạo hữu đột phá thẳng +${majorRealmsGained} đại cảnh giới & +${subLevelsGained} tiểu tầng, tiến vào [${finalRealm.stepName} - ${finalRealm.name}]!`,
+      type: 'game',
+      createdAt: new Date().toISOString(),
+      readBy: []
+    });
+  }
   saveDb();
+
+  const msgParts = [`Đột phá thành công!`];
+  if (majorRealmsGained > 0) msgParts.push(`+${majorRealmsGained} đại cảnh giới`);
+  if (subLevelsGained > 0) msgParts.push(`+${subLevelsGained} tiểu tầng`);
+  msgParts.push(`→ Hiện đạt ${finalRealm.name} (${finalProgress.stageName}, ${finalProgress.star} sao)!`);
+  if (blockedByItemsMsg) msgParts.push(blockedByItemsMsg);
 
   res.json({
     success: true,
-    newRealm: nextRealm,
+    newRealm: lastMajorRealm || undefined,
+    realmProgress: finalProgress,
+    subLevelsGained,
+    majorRealmsGained,
     user: sanitizeUser(req.user),
-    message: `Vạn đạo triều bái! Đạo hữu đã đột phá thành công lên cảnh giới ${nextRealm.name}!`
+    message: msgParts.join(' ')
   });
 });
 
@@ -4798,6 +4830,76 @@ app.post('/api/game/thuymac/sect/join', requireAuth, (req, res) => {
     user: sanitizeUser(req.user),
     sect,
     message: silentRestore ? undefined : `Chúc mừng đạo hữu đã bái nhập ${sect.name}! (Tông môn gắn bó trọn đời)`
+  });
+});
+
+// ==================== SECT MEMBERS & PLAYER LEADER ELECTION ====================
+const SECT_LEADER_REQUIREMENTS = {
+  minRealmId: 3,       // Nguyên Anh Kỳ trở lên
+  minCombatPower: 2500,
+  minBosses: 2,
+  costLinhThach: 500
+};
+
+app.get('/api/game/thuymac/sect/members/:sectId', (req, res) => {
+  const { sectId } = req.params;
+  const db = loadDb();
+  const leaders = db.sectLeaders || {};
+  const leaderId = leaders[sectId] || null;
+  const members = (db.users || [])
+    .filter((u) => u.thuyMac?.sectId === sectId)
+    .map((u) => ({
+      id: u.id,
+      displayName: u.displayName || u.username || 'Đạo Hữu',
+      avatar: u.avatar || '/assets/skins/standing_default.jpg',
+      equippedFrame: u.equippedFrame || null,
+      realmName: (REALMS[u.realmId] || REALMS[0]).name,
+      combatPower: computeUserPower(u, db),
+      isLeader: u.id === leaderId
+    }))
+    .sort((a, b) => (b.isLeader ? 1 : 0) - (a.isLeader ? 1 : 0) || b.combatPower - a.combatPower);
+  res.json({
+    sectId,
+    leader: members.find((m) => m.isLeader) || null,
+    requirements: SECT_LEADER_REQUIREMENTS,
+    members
+  });
+});
+
+app.post('/api/game/thuymac/sect/claim-leader', requireAuth, (req, res) => {
+  const { sectId } = req.body || {};
+  const tm = ensureThuyMacState(req.user);
+  if (!tm.sectId || tm.sectId !== sectId) {
+    return res.status(400).json({ error: 'Đạo hữu phải là đệ tử trong Tông Môn này mới được đăng ký Chưởng Môn!' });
+  }
+  const db = loadDb();
+  const power = computeUserPower(req.user, db);
+  const bossCount = Array.isArray(req.user.defeatedBossIds) ? req.user.defeatedBossIds.length : 0;
+  const isAdmin = req.user.role === 'admin';
+  if (!isAdmin) {
+    if ((req.user.realmId || 0) < SECT_LEADER_REQUIREMENTS.minRealmId) {
+      return res.status(400).json({ error: `Cần đạt cảnh giới ${REALMS[SECT_LEADER_REQUIREMENTS.minRealmId]?.name} trở lên!` });
+    }
+    if (power < SECT_LEADER_REQUIREMENTS.minCombatPower) {
+      return res.status(400).json({ error: `Cần Lực Chiến ≥ ${SECT_LEADER_REQUIREMENTS.minCombatPower.toLocaleString('vi-VN')}!` });
+    }
+    if (bossCount < SECT_LEADER_REQUIREMENTS.minBosses) {
+      return res.status(400).json({ error: `Cần trảm diệt tối thiểu ${SECT_LEADER_REQUIREMENTS.minBosses} Yêu Vương!` });
+    }
+    if ((req.user.items?.linhThach || 0) < SECT_LEADER_REQUIREMENTS.costLinhThach) {
+      return res.status(400).json({ error: `Cần ${SECT_LEADER_REQUIREMENTS.costLinhThach} Linh Thạch làm lễ nhậm chức!` });
+    }
+    req.user.items.linhThach -= SECT_LEADER_REQUIREMENTS.costLinhThach;
+  }
+  db.sectLeaders = db.sectLeaders || {};
+  db.sectLeaders[sectId] = req.user.id;
+  saveDb();
+  const sect = THUY_MAC_SECTS.find((s) => s.id === sectId);
+  return res.json({
+    ok: true,
+    user: sanitizeUser(req.user),
+    leaderId: req.user.id,
+    message: `Chúc mừng đạo hữu ${req.user.displayName} chính thức kế vị Chưởng Môn 【${sect?.name || sectId}】!`
   });
 });
 

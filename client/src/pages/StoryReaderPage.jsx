@@ -23,6 +23,7 @@ import {
 import { apiFetch } from '../api';
 import { useApp } from '../context/AppContext';
 import GamifiedCommentSection from '../components/GamifiedCommentSection';
+import ExpandableText from '../components/ExpandableText';
 
 export default function StoryReaderPage() {
   const { id } = useParams();
@@ -338,7 +339,7 @@ export default function StoryReaderPage() {
 
           <h1 className="text-xl sm:text-2xl font-extrabold text-white">{story.title}</h1>
           <p className="text-xs font-semibold text-amber-400">Tác giả: {story.author}</p>
-          <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">{story.description}</p>
+          <ExpandableText text={story.description} maxLength={160} className="text-xs sm:text-sm text-gray-400" />
 
           <div className="space-y-2 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-2">

@@ -17,6 +17,7 @@ export default function AiSupportAssistant({ notify }) {
   const navigate = useNavigate();
   const { user, setAuthModalOpen } = useApp();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [panelMode, setPanelMode] = useState('ai'); // 'ai' | 'admin_support'
   const [supportSession, setSupportSession] = useState(null);
   const [supportInput, setSupportInput] = useState('');
@@ -433,18 +434,40 @@ export default function AiSupportAssistant({ notify }) {
         )}
       </AnimatePresence>
 
-      {/* Floating Toggle Button */}
-      <motion.button
-        type="button"
-        whileHover={{ scale: 1.07 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={() => setOpen((v) => !v)}
-        className="relative flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 text-white font-bold text-xs sm:text-sm shadow-[0_10px_30px_rgba(6,182,212,0.45)] border border-cyan-300/40"
-      >
-        <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
-        <span>Trợ Lý AI</span>
-        <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-[#070b14]" />
-      </motion.button>
+      {/* Floating Toggle Button / Collapsible Handle */}
+      {collapsed && !open ? (
+        <button
+          type="button"
+          onClick={() => { setCollapsed(false); setOpen(true); }}
+          title="Mở Trợ Lý AI"
+          className="flex items-center gap-1 pl-2 pr-1.5 py-2 rounded-l-full bg-[#102030]/90 hover:bg-[#173049] text-cyan-200 border border-r-0 border-cyan-400/50 shadow-lg backdrop-blur-sm cursor-pointer transition opacity-80 hover:opacity-100 -mr-4 sm:-mr-5"
+        >
+          <Sparkles className="w-4 h-4 text-amber-300" />
+          <span className="text-[10px] font-extrabold">AI</span>
+        </button>
+      ) : (
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => { setOpen(false); setCollapsed(true); }}
+            title="Ẩn nút Trợ Lý AI"
+            className="w-7 h-7 rounded-full bg-black/70 hover:bg-black text-cyan-200 border border-cyan-400/40 flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.07 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => setOpen((v) => !v)}
+            className="relative flex items-center gap-2 px-4 py-2.5 rounded-full bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 text-white font-bold text-xs sm:text-sm shadow-[0_10px_30px_rgba(6,182,212,0.45)] border border-cyan-300/40 cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
+            <span>Trợ Lý AI</span>
+            <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-[#070b14]" />
+          </motion.button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1021,8 +1021,17 @@ export default function ThuyMacBossArena({ boss, user, onVictory, onExit }) {
                 ? { duration: boss?.id === 'boss_hac_long' ? 3.8 : 2.5, repeat: Infinity, ease: 'easeInOut' }
                 : { duration: 0.72 }
             }
-            className="relative z-10 w-full h-auto max-h-[245px] object-contain"
-            style={{ filter: `drop-shadow(0 12px 24px ${boss?.color || '#14b8a6'}88)` }}
+            className={`relative z-10 w-auto object-contain ${
+              isVoidDragon
+                ? 'h-[235px] sm:h-[280px] scale-[1.15]'
+                : isNineHeadDragon
+                ? 'h-[245px] sm:h-[295px] scale-[1.12]'
+                : 'w-full h-auto max-h-[255px]'
+            }`}
+            style={{
+              filter: `drop-shadow(0 12px 24px ${boss?.color || '#14b8a6'}88)`,
+              ...(isVoidDragon ? { imageRendering: 'pixelated' } : {})
+            }}
           />
           <AnimatePresence>
             {floatingTag && floatingTag.target === 'boss' && (

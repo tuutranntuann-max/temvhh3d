@@ -17,6 +17,7 @@ import {
 import { apiFetch } from '../api';
 import { useApp } from '../context/AppContext';
 import GamifiedCommentSection from '../components/GamifiedCommentSection';
+import ExpandableText from '../components/ExpandableText';
 
 function getYoutubeEmbed(url) {
   if (!url) return null;
@@ -500,7 +501,12 @@ export default function MovieWatchPage() {
 
         {/* Movie Details */}
         <div className="pt-4 border-t border-[#262832] flex flex-col sm:flex-row gap-4">
-          <img src={movie.poster} alt={movie.title} className="w-24 h-32 rounded-xl object-cover shrink-0" />
+          <img
+            src={movie.poster || '/assets/skins/standing_white_sword.jpg'}
+            alt={movie.title}
+            onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/assets/skins/standing_white_sword.jpg'; }}
+            className="w-24 h-32 rounded-xl object-cover shrink-0 bg-[#181a22]"
+          />
           <div className="space-y-1.5">
             <h1 className="text-lg sm:text-xl font-extrabold text-white">
               {movie.title} | TEMV 4K Việt Sub
@@ -508,7 +514,7 @@ export default function MovieWatchPage() {
             <p className="text-xs text-amber-400 font-semibold">
               ⭐ {movie.rating} / 5 • Studio: {movie.director} • {movie.views?.toLocaleString('vi-VN')} lượt xem
             </p>
-            <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">{movie.description}</p>
+            <ExpandableText text={movie.description} maxLength={160} className="text-xs sm:text-sm text-gray-400" />
           </div>
         </div>
       </section>

@@ -1,41 +1,53 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { ChevronRight, ChevronLeft } from 'lucide-react';
+import { InkIcon } from './InkWashTabIcons';
 
 export default function FloatingTuLuyenOrb() {
   const location = useLocation();
+  const [collapsed, setCollapsed] = useState(true);
   if (location.pathname.startsWith('/tu-luyen')) return null;
 
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        onClick={() => setCollapsed(false)}
+        title="Mở nút Tu Luyện"
+        className="fixed bottom-24 left-0 z-[70] flex items-center gap-1 pl-2 pr-1.5 py-2 rounded-r-full bg-[#1c1610]/90 hover:bg-[#2a2117] border border-l-0 border-[#c89b3c]/70 text-[#fde68a] shadow-lg backdrop-blur-sm cursor-pointer transition opacity-80 hover:opacity-100"
+      >
+        <InkIcon name="tu_luyen" className="w-4 h-4" />
+        <ChevronRight className="w-3.5 h-3.5" />
+      </button>
+    );
+  }
+
   return (
-    <div className="fixed bottom-[124px] left-3 sm:bottom-[76px] sm:left-5 z-[75]">
+    <div className="fixed bottom-24 left-2 sm:left-4 z-[70] flex items-center gap-1">
       <Link
         to="/tu-luyen"
-        title="Vào Game Tu Luyện Thủy Mặc Tiên Đồ & Đánh Boss"
+        title="Vào Game Tu Luyện Thủy Mặc Tiên Đồ"
         className="group relative flex flex-col items-center select-none"
       >
-        {/* REAL 60-Frame HD Transparent Animated Fire Aura from ParticleFX Studio (ZERO Black Box!) */}
-        <img
-          src="/assets/thuymac/vfx/crimson-hellfire-aura.webp"
-          alt=""
-          aria-hidden="true"
-          className="absolute -inset-6 w-[calc(100%+48px)] h-[calc(100%+48px)] object-contain pointer-events-none"
-        />
-
-        {/* Clean Sitting Cultivator Medallion */}
-        <div className="relative w-[62px] h-[62px] sm:w-[68px] sm:h-[68px] rounded-full bg-gradient-to-b from-[#1e3536] via-[#142326] to-[#0f171a] border-2 border-[#d4a548] shadow-[0_6px_22px_rgba(212,165,72,0.45)] flex items-center justify-center overflow-hidden transition-transform duration-200 group-hover:scale-105">
+        <div className="relative w-[54px] h-[54px] rounded-full bg-gradient-to-b from-[#1e3536] via-[#142326] to-[#0f171a] border-2 border-[#d4a548] shadow-[0_6px_22px_rgba(212,165,72,0.45)] flex items-center justify-center overflow-hidden transition-transform duration-200 group-hover:scale-105">
           <img
             src="/assets/thuymac/cultivator_sit.png"
             alt="Tu Luyện"
-            className="w-[54px] h-[54px] sm:w-[60px] sm:h-[60px] object-contain"
+            className="w-[46px] h-[46px] object-contain"
           />
         </div>
-
-        {/* Crisp Label Pill */}
-        <span className="relative -mt-2 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#1a4d4c] to-[#b07d1a] text-[#faf7f0] text-[10px] sm:text-[11px] font-extrabold shadow-lg border border-amber-200/70 flex items-center gap-1 tracking-wide">
-          <Sparkles className="w-3 h-3 text-amber-200" />
+        <span className="relative -mt-1.5 px-2 py-0.5 rounded-full bg-[#1c1610] text-[#fde68a] text-[10px] font-extrabold shadow-lg border border-[#c89b3c]/80">
           Tu Luyện
         </span>
       </Link>
+      <button
+        type="button"
+        onClick={() => setCollapsed(true)}
+        title="Thu gọn"
+        className="w-6 h-6 rounded-full bg-black/70 hover:bg-black text-[#fde68a] flex items-center justify-center border border-[#c89b3c]/50 cursor-pointer"
+      >
+        <ChevronLeft className="w-3.5 h-3.5" />
+      </button>
     </div>
   );
 }
