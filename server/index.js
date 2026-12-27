@@ -10489,12 +10489,12 @@ app.put('/api/admin/marquee', requireAdmin, (req, res) => {
 
 // ==================== SEO: ROBOTS.TXT & DYNAMIC SITEMAP.XML (ĐỂ WEB ĐƯỢC ĐỀ XUẤT) ====================
 app.get('/robots.txt', (_req, res) => {
-  const domain = (process.env.TEMV_PUBLIC_DOMAIN || 'https://temvtruyenhh3dvn.pages.dev').replace(/\/+$/, '');
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: ${domain}/sitemap.xml\n`);
+  const domain = 'https://temv-truyen-phim-247.onrender.com';
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: ${domain}/sitemap.xml\n`);
 });
 
 app.get('/sitemap.xml', (_req, res) => {
-  const domain = (process.env.TEMV_PUBLIC_DOMAIN || 'https://temvtruyenhh3d.pages.dev').replace(/\/+$/, '');
+  const domain = 'https://temv-truyen-phim-247.onrender.com';
   const db = loadDb();
   const urls = [
     `${domain}/`,
