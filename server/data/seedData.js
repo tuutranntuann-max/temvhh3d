@@ -145,7 +145,7 @@ const SKINS = [
   },
   {
     id: 'skin_ma_thien_de',
-    name: 'Hắc Viêm Ma Tôn',
+    name: 'Ma Thiên Đế',
     faction: 'demon',
     factionName: 'Ma Tộc',
     backAccessory: 'demon_wings',
