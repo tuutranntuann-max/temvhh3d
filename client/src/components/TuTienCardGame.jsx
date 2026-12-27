@@ -309,7 +309,7 @@ function HiddenCardFan({ count, cardSkinId }) {
 }
 
 // ==================== MAIN COMPONENT ====================
-export default function TuTienCardGame({ user, onSettle, onExit }) {
+export default function TuTienCardGame({ user, onSettle, onExit, onUserUpdate }) {
   const [playScope, setPlayScope] = useState('ai'); // 'ai' | 'online'
   const [onlineRooms, setOnlineRooms] = useState([]);
   const [activeRoom, setActiveRoom] = useState(null);
@@ -325,6 +325,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
   const [deck, setDeck] = useState([]);
   const [playerHand, setPlayerHand] = useState([]);
   const [botHand, setBotHand] = useState([]);
+  const [onlineOpponentCardCount, setOnlineOpponentCardCount] = useState(0);
   const [tableCards, setTableCards] = useState([]);
   const [tableCombo, setTableCombo] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -417,6 +418,67 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     } catch {}
   };
 
+  const applyOnlineRoom = (room) => {
+    setActiveRoom(room);
+    if (room?.currentUser && room.currentUser.items?.linhThach !== user?.items?.linhThach) {
+      onUserUpdate?.(room.currentUser);
+    }
+    const game = room?.cardGame;
+    if (!game) return;
+
+    setMode(game.mode);
+    setStake(game.stake);
+    setLiengSub(game.subMode || 'lieng');
+    const preserveMauBinhOrder =
+      playScope === 'online' &&
+      game.mode === 'maubinh' &&
+      mode === 'maubinh' &&
+      playerHand.length === 13 &&
+      !game.hasArranged;
+    if (!preserveMauBinhOrder) setPlayerHand(game.ownHand || []);
+    setBotHand(game.opponentHand || []);
+    setOnlineOpponentCardCount(game.opponentCardCount || 0);
+    setDeck(Array.from({ length: game.deckCount || 0 }, () => null));
+    setTableCards(game.tableCards || []);
+    setTableCombo(game.tableCombo || null);
+    setTurn(game.isMyTurn ? 'player' : 'bot');
+    setSamDeclared(Boolean(game.samDeclaredBy));
+    setPhomDrawn(Boolean(game.drawn));
+    setPhomDiscard(game.phomDiscard || []);
+    setPhomTurns(game.phomTurns || 0);
+    setPokerRound(game.round || 1);
+    setPot(game.pot || 0);
+    setPhase(game.status === 'ended' ? 'ended' : 'playing');
+    setStatusMsg(game.lastLog || 'Ván bài Online đã đồng bộ.');
+    if (game.status === 'ended' && game.result) {
+      const didWin = game.result.winnerId === user?.id;
+      setResultBanner({
+        win: Boolean(game.result.draw || didWin),
+        delta: 0,
+        text: game.result.draw ? `${game.result.text} Cược đã được hoàn lại.` : game.result.text
+      });
+    } else {
+      setResultBanner(null);
+    }
+  };
+
+  const submitOnlineCardAction = async (action) => {
+    if (playScope !== 'online' || !activeRoom?.id) return false;
+    try {
+      const res = await apiFetch(`/api/game/rooms/${activeRoom.id}/action`, {
+        method: 'POST',
+        body: JSON.stringify(action)
+      });
+      if (res.room) {
+        setSelectedIds([]);
+        applyOnlineRoom(res.room);
+      }
+    } catch (error) {
+      setStatusMsg(error.message || 'Không thể gửi nước đi. Vui lòng thử lại.');
+    }
+    return true;
+  };
+
   useEffect(() => {
     if (playScope !== 'online') return;
     fetchRooms();
@@ -430,15 +492,12 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
       try {
         const res = await apiFetch(`/api/game/rooms/${activeRoom.id}`);
         if (res.room) {
-          setActiveRoom(res.room);
-          if (res.room.status === 'playing' && !mode) {
-            startMatch(res.room.mode, res.room.stake);
-          }
+          applyOnlineRoom(res.room);
         }
       } catch {}
     }, 2500);
     return () => clearInterval(t);
-  }, [activeRoom?.id, mode]);
+  }, [activeRoom?.id, mode, playScope, user?.id, user?.items?.linhThach]);
 
   // Turn Hold-Card Countdown Timer (20s)
   useEffect(() => {
@@ -465,32 +524,33 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     try {
       const res = await apiFetch('/api/game/rooms/create', {
         method: 'POST',
-        body: JSON.stringify({ gameType: 'card', mode: selectedLobbyMode, stake, maxPlayers: 4 })
+        body: JSON.stringify({ gameType: 'card', mode: selectedLobbyMode, stake, liengSub, maxPlayers: 2 })
       });
-      setActiveRoom(res.room);
-    } catch {}
+      applyOnlineRoom(res.room);
+    } catch (error) { setStatusMsg(error.message || 'Không thể tạo phòng.'); }
   };
 
   const quickMatchOnline = async () => {
     try {
       const res = await apiFetch('/api/game/rooms/match', {
         method: 'POST',
-        body: JSON.stringify({ gameType: 'card', mode: selectedLobbyMode, stake, maxPlayers: 4 })
+        body: JSON.stringify({ gameType: 'card', mode: selectedLobbyMode, stake, liengSub, maxPlayers: 2 })
       });
-      setActiveRoom(res.room);
-    } catch {}
+      applyOnlineRoom(res.room);
+    } catch (error) { setStatusMsg(error.message || 'Không thể ghép trận.'); }
   };
 
   const joinOnlineRoom = async (roomId) => {
     try {
       const res = await apiFetch(`/api/game/rooms/${roomId}/join`, { method: 'POST', body: JSON.stringify({}) });
-      setActiveRoom(res.room);
-    } catch {}
+      applyOnlineRoom(res.room);
+    } catch (error) { setStatusMsg(error.message || 'Không thể vào phòng.'); }
   };
 
   const leaveOnlineRoom = async () => {
     if (activeRoom?.id) {
-      await apiFetch(`/api/game/rooms/${activeRoom.id}/leave`, { method: 'POST', body: JSON.stringify({}) }).catch(() => {});
+      const res = await apiFetch(`/api/game/rooms/${activeRoom.id}/leave`, { method: 'POST', body: JSON.stringify({}) }).catch(() => null);
+      if (res?.user) onUserUpdate?.(res.user);
     }
     setActiveRoom(null);
     setMode(null);
@@ -509,8 +569,8 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
   const startOnlineRoomMatch = async () => {
     if (!activeRoom?.id) return;
     const res = await apiFetch(`/api/game/rooms/${activeRoom.id}/start`, { method: 'POST', body: JSON.stringify({}) }).catch(() => null);
-    if (res?.room) setActiveRoom(res.room);
-    startMatch(activeRoom.mode, activeRoom.stake);
+    if (res?.room) applyOnlineRoom(res.room);
+    else setStatusMsg('Cần đủ 2 người chơi để bắt đầu ván Online.');
   };
 
   const settleLinhThach = async (delta, note) => {
@@ -704,6 +764,10 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
 
   const handlePlayTL = () => {
     if (turn !== 'player' || phase !== 'playing') return;
+    if (playScope === 'online') {
+      void submitOnlineCardAction({ type: 'play', cardIds: selectedIds });
+      return;
+    }
     const picked = playerHand.filter((c) => selectedIds.includes(c.id));
     const combo = analyzeCombo(picked, mode === 'samloc');
     if (!combo) { setStatusMsg('Bộ bài đã chọn không hợp lệ!'); return; }
@@ -727,16 +791,29 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
 
   const handlePassTL = () => {
     if (turn !== 'player' || !tableCombo) return;
+    if (playScope === 'online') {
+      void submitOnlineCardAction({ type: 'pass' });
+      return;
+    }
     setSelectedIds([]); setTableCombo(null); setTableCards([]); setTurn('bot');
     setStatusMsg('Bạn bỏ lượt. Đối thủ đi vòng mới...');
     setTimeout(() => botPlayTL(botHand, null, mode, false), 650);
   };
 
   const phomEval = useMemo(() => (mode === 'phom' ? evaluatePhomHand(playerHand) : null), [mode, playerHand]);
-  const handlePhomDraw = () => { if (phomDrawn || !deck.length || phase !== 'playing') return; const [c, ...r] = deck; setPlayerHand((p) => sortPoker([...p, c])); setDeck(r); setPhomDrawn(true); setStatusMsg(`Đã bốc ${c.rank}${c.symbol}. Chọn 1 lá rác đánh ra!`); };
-  const handlePhomEat = () => { if (phomDrawn || !phomDiscard.length || phase !== 'playing') return; const top = phomDiscard[phomDiscard.length - 1]; setPhomDiscard((p) => p.slice(0, -1)); setPlayerHand((p) => sortPoker([...p, top])); setPhomDrawn(true); setStatusMsg(`🔥 Đã ĂN ${top.rank}${top.symbol}! Chọn 1 lá rác đánh ra.`); };
+  const handlePhomDraw = () => {
+    if (playScope === 'online') { void submitOnlineCardAction({ type: 'draw' }); return; }
+    if (phomDrawn || !deck.length || phase !== 'playing') return;
+    const [c, ...r] = deck; setPlayerHand((p) => sortPoker([...p, c])); setDeck(r); setPhomDrawn(true); setStatusMsg(`Đã bốc ${c.rank}${c.symbol}. Chọn 1 lá rác đánh ra!`);
+  };
+  const handlePhomEat = () => {
+    if (playScope === 'online') { void submitOnlineCardAction({ type: 'eat' }); return; }
+    if (phomDrawn || !phomDiscard.length || phase !== 'playing') return;
+    const top = phomDiscard[phomDiscard.length - 1]; setPhomDiscard((p) => p.slice(0, -1)); setPlayerHand((p) => sortPoker([...p, top])); setPhomDrawn(true); setStatusMsg(`🔥 Đã ĂN ${top.rank}${top.symbol}! Chọn 1 lá rác đánh ra.`);
+  };
   const handlePhomDiscard = () => {
     if (!phomDrawn || selectedIds.length !== 1) { setStatusMsg('Chọn đúng 1 lá rác để đánh!'); return; }
+    if (playScope === 'online') { void submitOnlineCardAction({ type: 'discard', cardId: selectedIds[0] }); return; }
     const nextP = playerHand.filter((c) => c.id !== selectedIds[0]);
     setPlayerHand(nextP); setSelectedIds([]); setPhomDrawn(false);
     const nextT = phomTurns + 1; setPhomTurns(nextT);
@@ -763,6 +840,10 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     setSelectedIds([]);
   };
   const compareMauBinh = () => {
+    if (playScope === 'online') {
+      void submitOnlineCardAction({ type: 'arrange', cardIds: playerHand.map((card) => card.id) });
+      return;
+    }
     const p1 = evalPokerHand(playerHand.slice(0, 5)), p2 = evalPokerHand(playerHand.slice(5, 10)), p3 = evalPokerHand(playerHand.slice(10, 13));
     if (p1.score < p2.score || p2.score < p3.score) { endGame(false, -stake, `💀 BINH LỦNG (-${stake} LT)!`); return; }
     const bs = [...botHand].sort((a, b) => b.pokerVal - a.pokerVal);
@@ -772,6 +853,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     endGame(win, d, `${win ? '🏆' : '💀'} Thắng ${w}/3 chi (${d > 0 ? '+' : ''}${d} LT)!`);
   };
   const handleHitBJ = () => {
+    if (playScope === 'online') { void submitOnlineCardAction({ type: 'hit' }); return; }
     if (phase !== 'playing' || !deck.length) return;
     const [c, ...r] = deck; const n = [...playerHand, c]; setPlayerHand(n); setDeck(r);
     const ev = evalBlackjack(n);
@@ -780,6 +862,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     else setStatusMsg(`Rút ${c.rank}${c.symbol} → ${ev.label}. Rút tiếp hay Dằn?`);
   };
   const handleStandBJ = () => {
+    if (playScope === 'online') { void submitOnlineCardAction({ type: 'stand' }); return; }
     if (phase !== 'playing') return;
     let bh = [...botHand], r = [...deck];
     while (evalBlackjack(bh).total < 17 && bh.length < 5 && r.length) bh.push(r.shift());
@@ -790,6 +873,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     else endGame(false, -stake, `💀 Thua Nhà Cái! Bạn (${pe.label}) vs Cái (${be.label}) -${stake} LT.`);
   };
   const handleLiengAction = (act) => {
+    if (playScope === 'online') { void submitOnlineCardAction({ type: act }); return; }
     if (phase !== 'playing') return;
     if (act === 'fold') { endGame(false, -Math.round(stake * 0.5), `Úp Bỏ (-${Math.round(stake * 0.5)} LT).`); return; }
     const fs = act === 'raise' ? Math.min(linhThach, stake * 2) : stake;
@@ -798,6 +882,10 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     endGame(win, win ? fs : -fs, `${win ? '🏆' : '💀'} Bạn 【${pe.name}】 vs Đối thủ 【${be.name}】 (${win ? '+' : '-'}${fs} LT)!`);
   };
   const handleXiToAction = (act) => {
+    if (playScope === 'online') {
+      void submitOnlineCardAction({ type: act });
+      return;
+    }
     if (phase !== 'playing') return;
     if (act === 'fold') { endGame(false, -Math.round(pot * 0.25), `Úp Bỏ Xì Tố (-${Math.round(pot * 0.25)} LT).`); return; }
     let np = pot + (act === 'raise' ? stake : act === 'allin' ? stake * 3 : 0);
@@ -806,6 +894,20 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
     const pe = evalPokerHand(playerHand), be = evalPokerHand(botHand);
     const win = pe.score >= be.score; const d = Math.round(np / 2);
     endGame(win, win ? d : -d, `${win ? '🏆' : '💀'} Showdown: Bạn 【${pe.name}】 vs Đối thủ 【${be.name}】 (${win ? '+' : '-'}${d} LT)!`);
+  };
+
+  const handleDeclareSam = () => {
+    if (playScope === 'online') {
+      void submitOnlineCardAction({ type: 'sam' });
+      return;
+    }
+    setSamDeclared(true);
+    setStatusMsg('⚡ ĐÃ BÁO SÂM (x3 LT)!');
+  };
+
+  const startOnlineRematch = async () => {
+    await leaveOnlineRoom();
+    await quickMatchOnline();
   };
 
   // Opponent info (either real Online player from room or AI)
@@ -859,8 +961,8 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
               </div>
               <div className="flex gap-2">
                 <button onClick={leaveOnlineRoom} className="px-3 py-1.5 rounded-xl bg-[#eae5d8] text-[#1f2e3a] text-xs font-bold cursor-pointer">Rời Phòng</button>
-                {activeRoom.hostId === user?.id && (
-                  <button onClick={startOnlineRoomMatch} className="px-4 py-1.5 rounded-xl bg-[#a63d2d] text-white text-xs font-bold cursor-pointer">
+                {activeRoom.hostId === user?.id && activeRoom.status === 'waiting' && (
+                  <button onClick={startOnlineRoomMatch} disabled={activeRoom.players.length < 2} className="px-4 py-1.5 rounded-xl bg-[#a63d2d] disabled:opacity-40 text-white text-xs font-bold cursor-pointer">
                     ⚔️ Bắt Đầu Ván Bài
                   </button>
                 )}
@@ -901,6 +1003,12 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
                 <select value={selectedLobbyMode} onChange={(e) => setSelectedLobbyMode(e.target.value)} className="px-3 py-2 rounded-xl bg-[#f1ede2] border border-[#cfc4ab] text-xs font-bold text-[#1f2e3a]">
                   {CARD_MODES.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
+                {selectedLobbyMode === 'lieng' && (
+                  <div className="flex rounded-xl overflow-hidden border border-[#cfc4ab] text-[11px] font-bold">
+                    <button onClick={() => setLiengSub('lieng')} className={`px-2.5 py-2 cursor-pointer ${liengSub === 'lieng' ? 'bg-[#1a4d4c] text-white' : 'bg-[#f1ede2] text-[#1f2e3a]'}`}>Liêng</button>
+                    <button onClick={() => setLiengSub('bacay')} className={`px-2.5 py-2 cursor-pointer ${liengSub === 'bacay' ? 'bg-[#1a4d4c] text-white' : 'bg-[#f1ede2] text-[#1f2e3a]'}`}>Ba Cây</button>
+                  </div>
+                )}
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-[#1f2e3a]">Cược tùy thích:</span>
                   <input
@@ -1044,10 +1152,16 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
             </span>
           )}
           {mode === 'lieng' && (
-            <div className="flex rounded-xl overflow-hidden border border-[#cfc4ab] text-[11px] font-bold">
-              <button onClick={() => setLiengSub('lieng')} className={`px-2.5 py-1 cursor-pointer ${liengSub === 'lieng' ? 'bg-[#1a4d4c] text-white' : 'bg-[#f1ede2] text-[#1f2e3a]'}`}>Liêng</button>
-              <button onClick={() => setLiengSub('bacay')} className={`px-2.5 py-1 cursor-pointer ${liengSub === 'bacay' ? 'bg-[#1a4d4c] text-white' : 'bg-[#f1ede2] text-[#1f2e3a]'}`}>Ba Cây</button>
-            </div>
+            playScope === 'online' ? (
+              <span className="px-3 py-1 rounded-full bg-[#1a4d4c] text-[#f4e4bc] text-[11px] font-bold">
+                {liengSub === 'lieng' ? 'Liêng' : 'Ba Cây'}
+              </span>
+            ) : (
+              <div className="flex rounded-xl overflow-hidden border border-[#cfc4ab] text-[11px] font-bold">
+                <button onClick={() => setLiengSub('lieng')} className={`px-2.5 py-1 cursor-pointer ${liengSub === 'lieng' ? 'bg-[#1a4d4c] text-white' : 'bg-[#f1ede2] text-[#1f2e3a]'}`}>Liêng</button>
+                <button onClick={() => setLiengSub('bacay')} className={`px-2.5 py-1 cursor-pointer ${liengSub === 'bacay' ? 'bg-[#1a4d4c] text-white' : 'bg-[#f1ede2] text-[#1f2e3a]'}`}>Ba Cây</button>
+              </div>
+            )
           )}
           <span className="px-3 py-1 rounded-full bg-[#1a4d4c] text-[#f4e4bc] text-xs font-bold">
             💎 {linhThach.toLocaleString('vi-VN')} LT
@@ -1140,9 +1254,12 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
               {botHand.map((c, idx) => (
                 <XianxiaCard key={c.id} card={c} hidden={!(phase === 'ended' || (mode === 'xito' && idx < pokerRound + 1))} small cardSkinId={activeCardSkinId} />
               ))}
+              {playScope === 'online' && phase !== 'ended' && Array.from({ length: Math.max(0, onlineOpponentCardCount - botHand.length) }, (_, index) => (
+                <XianxiaCard key={`online-hidden-${index}`} hidden small cardSkinId={activeCardSkinId} />
+              ))}
             </div>
           ) : (
-            <HiddenCardFan count={botHand.length} cardSkinId={activeCardSkinId} />
+            <HiddenCardFan count={playScope === 'online' ? onlineOpponentCardCount : botHand.length} cardSkinId={activeCardSkinId} />
           )}
         </div>
 
@@ -1318,7 +1435,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
 
           <div className="flex flex-wrap justify-center gap-2.5 pt-2">
             {phase === 'ended' ? (
-              <button onClick={() => startMatch(mode)} disabled={settling || linhThach < stake} className="px-6 py-2.5 rounded-xl bg-[#d97706] hover:bg-[#b45309] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg cursor-pointer">
+              <button onClick={playScope === 'online' ? startOnlineRematch : () => startMatch(mode)} disabled={settling || linhThach < stake} className="px-6 py-2.5 rounded-xl bg-[#d97706] hover:bg-[#b45309] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg cursor-pointer">
                 <RotateCcw className="w-4 h-4" /> Chia Ván Mới ({stake} LT)
               </button>
             ) : (
@@ -1328,7 +1445,7 @@ export default function TuTienCardGame({ user, onSettle, onExit }) {
                     <button onClick={handlePlayTL} disabled={turn !== 'player' || selectedIds.length === 0} className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">⚔️ Đánh Bài ({selectedIds.length})</button>
                     <button onClick={handlePassTL} disabled={turn !== 'player' || !tableCombo} className="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">Bỏ Lượt</button>
                     {mode === 'samloc' && !samDeclared && playerHand.length === 10 && !tableCombo && (
-                      <button onClick={() => { setSamDeclared(true); setStatusMsg('⚡ ĐÃ BÁO SÂM (x3 LT)!'); }} className="px-4 py-2.5 rounded-xl bg-amber-500 text-[#1f2e3a] text-xs font-extrabold cursor-pointer">⚡ Báo Sâm (x3)</button>
+                      <button onClick={handleDeclareSam} className="px-4 py-2.5 rounded-xl bg-amber-500 text-[#1f2e3a] text-xs font-extrabold cursor-pointer">⚡ Báo Sâm (x3)</button>
                     )}
                   </>
                 )}

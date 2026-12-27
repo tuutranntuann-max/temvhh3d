@@ -1957,6 +1957,7 @@ export default function TuLuyenPage() {
                 <TuTienCardGame
                   user={user}
                   onSettle={(payload) => callGameApi('/api/game/minigame/settle', payload)}
+                  onUserUpdate={setUser}
                   onExit={() => setActiveView('son_phong')}
                 />
               </div>

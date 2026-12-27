@@ -28,6 +28,12 @@ const { recordBossDefeat } = require('./data/bossProgression');
 const { parseGeminiCardMove } = require('./data/cardBot');
 const { pickRandomPvpPair } = require('./data/pvpMatchmaking');
 const {
+  MODES: ONLINE_CARD_MODES,
+  createOnlineCardGame,
+  applyOnlineCardAction,
+  projectOnlineCardGame
+} = require('./data/onlineCardGame');
+const {
   ensureHerbGarden,
   plantHerb,
   harvestHerb,
@@ -3348,14 +3354,39 @@ const BOSS_SKINS = [
 
 // In-memory live Online Game Rooms for Đánh Bài Tu Tiên & Ma Sói Tu Tiên
 const onlineGameRooms = new Map();
+const onlineCardGames = new Map();
+
+const savedOnlineRooms = loadDb().onlineGameRooms;
+const savedOnlineCardGames = loadDb().onlineCardGames;
+if (Array.isArray(savedOnlineRooms)) {
+  for (const room of savedOnlineRooms) {
+    if (room?.id && Date.now() - (room.updatedAt || 0) < 45 * 60 * 1000) onlineGameRooms.set(room.id, room);
+  }
+}
+if (Array.isArray(savedOnlineCardGames)) {
+  for (const [roomId, game] of savedOnlineCardGames) {
+    if (onlineGameRooms.has(roomId) && game?.playerIds?.length === 2) onlineCardGames.set(roomId, game);
+  }
+}
+
+function persistOnlineGameState() {
+  const db = loadDb();
+  db.onlineGameRooms = [...onlineGameRooms.values()];
+  db.onlineCardGames = [...onlineCardGames.entries()];
+  saveDb();
+}
 
 function pruneOldGameRooms() {
   const cutoff = Date.now() - 45 * 60 * 1000;
+  let changed = false;
   for (const [id, room] of onlineGameRooms.entries()) {
     if ((room.updatedAt || 0) < cutoff || (room.players || []).length === 0) {
       onlineGameRooms.delete(id);
+      onlineCardGames.delete(id);
+      changed = true;
     }
   }
+  if (changed) persistOnlineGameState();
 }
 
 function ensureGameCosmetics(db) {
@@ -5165,18 +5196,89 @@ function buildRoomPlayer(u) {
   };
 }
 
+function startOnlineCardGame(room) {
+  if (room.gameType !== 'card') return null;
+  const existing = onlineCardGames.get(room.id);
+  if (existing) return existing;
+  if (room.status !== 'waiting' || room.players.length !== 2) return null;
+  if (!ONLINE_CARD_MODES.has(room.mode)) throw new Error('Thể loại bài Online không hợp lệ.');
+
+  const db = loadDb();
+  const users = room.players.map((player) => db.users.find((user) => user.id === player.id));
+  if (users.some((user) => !user)) throw new Error('Không tìm thấy tài khoản người chơi trong phòng.');
+  const stake = Math.max(0, Number(room.stake) || 0);
+  const insufficient = users.find((user) => (Number(user.items?.linhThach) || 0) < stake);
+  if (insufficient) throw new Error(`${insufficient.displayName || insufficient.username} không đủ Linh Thạch để đặt cược.`);
+
+  for (const user of users) {
+    user.items = user.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+    user.items.linhThach = Math.max(0, (Number(user.items.linhThach) || 0) - stake);
+    appendThuyMacLog(user, 'event', `PK Bài Online: tạm giữ ${stake.toLocaleString('vi-VN')} Linh Thạch tiền cược.`);
+  }
+  const game = createOnlineCardGame(room.players, room.mode, stake, room.liengSub);
+  onlineCardGames.set(room.id, game);
+  room.status = 'playing';
+  room.startedAt = Date.now();
+  room.updatedAt = Date.now();
+  persistOnlineGameState();
+  return game;
+}
+
+function settleOnlineCardGame(room, game) {
+  if (!game || game.status !== 'ended' || game.settled) return;
+  const db = loadDb();
+  const players = game.playerIds.map((id) => db.users.find((user) => user.id === id)).filter(Boolean);
+  if (players.length !== 2) throw new Error('Không thể thanh toán ván bài: thiếu tài khoản người chơi.');
+
+  if (game.result?.draw) {
+    for (const player of players) {
+      player.items = player.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+      const refund = Number(game.contributions?.[player.id] ?? game.stake) || 0;
+      player.items.linhThach = (Number(player.items.linhThach) || 0) + refund;
+      appendThuyMacLog(player, 'reward', `PK Bài Online: hoàn cược ${refund.toLocaleString('vi-VN')} Linh Thạch do hòa.`);
+    }
+  } else {
+    const winner = players.find((player) => player.id === game.winnerId);
+    if (!winner) throw new Error('Không thể thanh toán ván bài: không xác định được người thắng.');
+    winner.items = winner.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+    const payout = Number(game.pot) || game.stake * 2;
+    winner.items.linhThach = (Number(winner.items.linhThach) || 0) + payout;
+    appendThuyMacLog(winner, 'reward', `PK Bài Online thắng ván, nhận ${payout.toLocaleString('vi-VN')} Linh Thạch.`);
+  }
+
+  game.settled = true;
+  game.updatedAt = Date.now();
+  room.status = 'ended';
+  room.updatedAt = Date.now();
+}
+
+function roomForOnlineCardPlayer(room, userId) {
+  const game = onlineCardGames.get(room.id);
+  const currentUser = loadDb().users.find((user) => user.id === userId);
+  return {
+    ...room,
+    currentUser: currentUser ? sanitizeUser(currentUser) : null,
+    cardGame: game ? projectOnlineCardGame(game, userId) : null
+  };
+}
+
 app.get('/api/game/rooms', requireAuth, (req, res) => {
   pruneOldGameRooms();
   const gameType = String(req.query.gameType || '');
   const list = [...onlineGameRooms.values()]
-    .filter((r) => !gameType || r.gameType === gameType)
+    .filter((r) => (!gameType || r.gameType === gameType) && (r.gameType !== 'card' || (r.status === 'waiting' && r.players.length < r.maxPlayers)))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   res.json({ rooms: list });
 });
 
 app.post('/api/game/rooms/create', requireAuth, (req, res) => {
   pruneOldGameRooms();
-  const { gameType = 'card', mode = 'tlmn', stake = 50, maxPlayers = 4, title = '', speedMode = 'classic', revealOnDeath = true } = req.body || {};
+  const { gameType = 'card', mode = 'tlmn', stake = 50, maxPlayers = 4, title = '', speedMode = 'classic', revealOnDeath = true, liengSub = 'lieng' } = req.body || {};
+  if (gameType === 'card' && !ONLINE_CARD_MODES.has(mode)) return res.status(400).json({ error: 'Thể loại bài Online không hợp lệ.' });
+  const roomStake = Math.max(0, Number(stake) || 0);
+  if (gameType === 'card' && (Number(req.user.items?.linhThach) || 0) < roomStake) {
+    return res.status(400).json({ error: 'Bạn không đủ Linh Thạch để đặt cược mức này.' });
+  }
   const id = `room_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
   const code = String(Math.floor(100000 + Math.random() * 900000));
   const room = {
@@ -5184,8 +5286,9 @@ app.post('/api/game/rooms/create', requireAuth, (req, res) => {
     code,
     gameType,
     mode,
-    stake: Math.max(0, Number(stake) || 0),
-    maxPlayers: Math.max(2, Math.min(16, Number(maxPlayers) || (gameType === 'werewolf' ? 9 : 4))),
+    stake: roomStake,
+    liengSub: liengSub === 'bacay' ? 'bacay' : 'lieng',
+    maxPlayers: gameType === 'card' ? 2 : Math.max(2, Math.min(16, Number(maxPlayers) || 9)),
     title: title.trim() || (gameType === 'werewolf' ? `Phòng Ma Sói #${code}` : `Sòng Bài Tiên Giới #${code}`),
     speedMode,
     revealOnDeath: Boolean(revealOnDeath),
@@ -5200,17 +5303,25 @@ app.post('/api/game/rooms/create', requireAuth, (req, res) => {
     updatedAt: Date.now()
   };
   onlineGameRooms.set(id, room);
+  persistOnlineGameState();
   res.json({ room });
 });
 
 app.post('/api/game/rooms/match', requireAuth, (req, res) => {
   pruneOldGameRooms();
-  const { gameType = 'card', mode = 'tlmn', stake = 50, maxPlayers = 4 } = req.body || {};
+  const { gameType = 'card', mode = 'tlmn', stake = 50, maxPlayers = 4, liengSub = 'lieng' } = req.body || {};
+  const roomStake = Math.max(0, Number(stake) || 0);
+  if (gameType === 'card' && !ONLINE_CARD_MODES.has(mode)) return res.status(400).json({ error: 'Thể loại bài Online không hợp lệ.' });
+  if (gameType === 'card' && (Number(req.user.items?.linhThach) || 0) < roomStake) {
+    return res.status(400).json({ error: 'Bạn không đủ Linh Thạch để đặt cược mức này.' });
+  }
   let room = [...onlineGameRooms.values()].find(
     (r) =>
       r.gameType === gameType &&
       r.status === 'waiting' &&
       (!mode || r.mode === mode) &&
+      (gameType !== 'card' || r.stake === roomStake) &&
+      (gameType !== 'card' || r.mode !== 'lieng' || r.liengSub === (liengSub === 'bacay' ? 'bacay' : 'lieng')) &&
       r.players.length < r.maxPlayers &&
       !r.players.some((p) => p.id === req.user.id)
   );
@@ -5222,8 +5333,9 @@ app.post('/api/game/rooms/match', requireAuth, (req, res) => {
       code,
       gameType,
       mode,
-      stake: Math.max(0, Number(stake) || 0),
-      maxPlayers: Math.max(2, Math.min(16, Number(maxPlayers) || (gameType === 'werewolf' ? 9 : 4))),
+      stake: roomStake,
+      liengSub: liengSub === 'bacay' ? 'bacay' : 'lieng',
+      maxPlayers: gameType === 'card' ? 2 : Math.max(2, Math.min(16, Number(maxPlayers) || 9)),
       title: gameType === 'werewolf' ? `Ghép Nhanh Ma Sói #${code}` : `Ghép Nhanh Bài #${code}`,
       speedMode: 'classic',
       revealOnDeath: true,
@@ -5243,33 +5355,72 @@ app.post('/api/game/rooms/match', requireAuth, (req, res) => {
     room.messages.push({ id: `m_${Date.now()}`, sender: 'Hệ Thống', text: `${req.user.displayName} đã ghép trận vào phòng!`, time: new Date().toISOString() });
     room.updatedAt = Date.now();
   }
-  res.json({ room });
+  if (room.gameType === 'card' && room.players.length === 2) {
+    try {
+      startOnlineCardGame(room);
+    } catch (error) {
+      room.players = room.players.filter((player) => player.id !== req.user.id);
+      return res.status(400).json({ error: error.message });
+    }
+  }
+  persistOnlineGameState();
+  res.json({ room: roomForOnlineCardPlayer(room, req.user.id) });
 });
 
 app.get('/api/game/rooms/:roomId', requireAuth, (req, res) => {
   const room = onlineGameRooms.get(req.params.roomId);
   if (!room) return res.status(404).json({ error: 'Phòng không tồn tại hoặc đã đóng.' });
-  res.json({ room });
+  const game = onlineCardGames.get(room.id);
+  const isPlayer = room.players.some((player) => player.id === req.user.id) || game?.playerIds.includes(req.user.id);
+  if (!isPlayer) return res.status(403).json({ error: 'Bạn không thuộc phòng bài này.' });
+  res.json({ room: roomForOnlineCardPlayer(room, req.user.id) });
 });
 
 app.post('/api/game/rooms/:roomId/join', requireAuth, (req, res) => {
   const room = onlineGameRooms.get(req.params.roomId);
   if (!room) return res.status(404).json({ error: 'Phòng không tồn tại hoặc đã đóng.' });
+  if (room.gameType === 'card' && room.status !== 'waiting') return res.status(400).json({ error: 'Ván bài đã bắt đầu hoặc đã kết thúc.' });
   if (!room.players.some((p) => p.id === req.user.id)) {
     if (room.players.length >= room.maxPlayers) return res.status(400).json({ error: 'Phòng đã đầy!' });
+    if (room.gameType === 'card' && (Number(req.user.items?.linhThach) || 0) < room.stake) {
+      return res.status(400).json({ error: 'Bạn không đủ Linh Thạch để đặt cược mức này.' });
+    }
     room.players.push(buildRoomPlayer(req.user));
     room.messages.push({ id: `m_${Date.now()}`, sender: 'Hệ Thống', text: `${req.user.displayName} đã tham gia phòng!`, time: new Date().toISOString() });
     room.updatedAt = Date.now();
   }
-  res.json({ room });
+  if (room.gameType === 'card' && room.players.length === 2) {
+    try {
+      startOnlineCardGame(room);
+    } catch (error) {
+      room.players = room.players.filter((player) => player.id !== req.user.id);
+      return res.status(400).json({ error: error.message });
+    }
+  }
+  persistOnlineGameState();
+  res.json({ room: roomForOnlineCardPlayer(room, req.user.id) });
 });
 
 app.post('/api/game/rooms/:roomId/leave', requireAuth, (req, res) => {
   const room = onlineGameRooms.get(req.params.roomId);
   if (!room) return res.json({ ok: true });
+  if (!room.players.some((player) => player.id === req.user.id)) {
+    return res.status(403).json({ error: 'Bạn không thuộc phòng này.' });
+  }
+  const game = onlineCardGames.get(room.id);
+  if (game?.status === 'playing') {
+    const winnerId = game.playerIds.find((id) => id !== req.user.id);
+    game.status = 'ended';
+    game.winnerId = winnerId;
+    game.result = { winnerId, draw: false, text: 'Đối thủ rời phòng. Bạn thắng ván.' };
+    game.lastLog = game.result.text;
+    game.updatedAt = Date.now();
+    settleOnlineCardGame(room, game);
+  }
   room.players = room.players.filter((p) => p.id !== req.user.id);
   if (room.players.length === 0) {
     onlineGameRooms.delete(room.id);
+    onlineCardGames.delete(room.id);
   } else {
     if (room.hostId === req.user.id) {
       room.hostId = room.players[0].id;
@@ -5277,23 +5428,28 @@ app.post('/api/game/rooms/:roomId/leave', requireAuth, (req, res) => {
     }
     room.updatedAt = Date.now();
   }
-  res.json({ ok: true });
+  persistOnlineGameState();
+  const currentUser = loadDb().users.find((user) => user.id === req.user.id);
+  res.json({ ok: true, user: currentUser ? sanitizeUser(currentUser) : null });
 });
 
 app.post('/api/game/rooms/:roomId/chat', requireAuth, (req, res) => {
   const room = onlineGameRooms.get(req.params.roomId);
   if (!room) return res.status(404).json({ error: 'Phòng không tồn tại.' });
+  if (!room.players.some((player) => player.id === req.user.id)) return res.status(403).json({ error: 'Bạn không thuộc phòng này.' });
   const text = String(req.body?.text || '').trim().slice(0, 240);
   if (text) {
     room.messages = [...room.messages.slice(-50), { id: `m_${Date.now()}`, sender: req.user.displayName, senderId: req.user.id, text, time: new Date().toISOString() }];
     room.updatedAt = Date.now();
   }
+  persistOnlineGameState();
   res.json({ room });
 });
 
 app.post('/api/game/rooms/:roomId/prank', requireAuth, (req, res) => {
   const room = onlineGameRooms.get(req.params.roomId);
   if (!room) return res.status(404).json({ error: 'Phòng không tồn tại.' });
+  if (!room.players.some((player) => player.id === req.user.id)) return res.status(403).json({ error: 'Bạn không thuộc phòng này.' });
   const { targetId, itemId } = req.body || {};
   room.lastPrank = {
     id: `prk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
@@ -5304,16 +5460,72 @@ app.post('/api/game/rooms/:roomId/prank', requireAuth, (req, res) => {
     at: Date.now()
   };
   room.updatedAt = Date.now();
+  persistOnlineGameState();
   res.json({ room, prank: room.lastPrank });
 });
 
 app.post('/api/game/rooms/:roomId/start', requireAuth, (req, res) => {
   const room = onlineGameRooms.get(req.params.roomId);
   if (!room) return res.status(404).json({ error: 'Phòng không tồn tại.' });
+  if (room.gameType === 'card') {
+    if (!room.players.some((player) => player.id === req.user.id)) {
+      return res.status(403).json({ error: 'Bạn không thuộc phòng bài này.' });
+    }
+    try {
+      const game = startOnlineCardGame(room);
+      if (!game) return res.status(400).json({ error: 'Cần đủ 2 người chơi trong phòng để bắt đầu ván bài.' });
+      return res.json({ room: roomForOnlineCardPlayer(room, req.user.id) });
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+  }
+  if (room.hostId !== req.user.id) return res.status(403).json({ error: 'Chỉ chủ phòng mới được bắt đầu.' });
   room.status = 'playing';
   room.startedAt = Date.now();
   room.updatedAt = Date.now();
   res.json({ room });
+});
+
+app.post('/api/game/rooms/:roomId/action', requireAuth, (req, res) => {
+  const room = onlineGameRooms.get(req.params.roomId);
+  if (!room || room.gameType !== 'card') return res.status(404).json({ error: 'Không tìm thấy bàn bài Online.' });
+  const game = onlineCardGames.get(room.id);
+  if (!game) return res.status(409).json({ error: 'Ván bài chưa bắt đầu.' });
+  if (!game.playerIds.includes(req.user.id)) return res.status(403).json({ error: 'Bạn không thuộc ván bài này.' });
+
+  const action = req.body || {};
+  const nextGame = JSON.parse(JSON.stringify(game));
+  const additionalStake =
+    action.type === 'raise' && ['lieng', 'xito'].includes(nextGame.mode)
+      ? nextGame.stake
+      : action.type === 'allin' && nextGame.mode === 'xito'
+        ? nextGame.stake * 3
+        : 0;
+  const db = loadDb();
+  const actingUser = db.users.find((user) => user.id === req.user.id);
+  if (!actingUser) return res.status(404).json({ error: 'Không tìm thấy tài khoản người chơi.' });
+  if ((Number(actingUser.items?.linhThach) || 0) < additionalStake) {
+    return res.status(400).json({ error: 'Bạn không đủ Linh Thạch để theo mức tố này.' });
+  }
+  try {
+    applyOnlineCardAction(nextGame, req.user.id, action);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
+  if (additionalStake > 0) {
+    actingUser.items = actingUser.items || { linhThach: 0, danDuoc: 0, doKiepPhu: 0 };
+    actingUser.items.linhThach -= additionalStake;
+    nextGame.contributions[req.user.id] = (Number(nextGame.contributions[req.user.id]) || 0) + additionalStake;
+    nextGame.pot += additionalStake;
+    nextGame.currentBet += additionalStake;
+    appendThuyMacLog(actingUser, 'event', `PK Bài Online: đã tố thêm ${additionalStake.toLocaleString('vi-VN')} Linh Thạch.`);
+  }
+  onlineCardGames.set(room.id, nextGame);
+  settleOnlineCardGame(room, nextGame);
+  room.updatedAt = Date.now();
+  persistOnlineGameState();
+  res.json({ room: roomForOnlineCardPlayer(room, req.user.id) });
 });
 
 app.post('/api/game/thuymac/path', requireAuth, (req, res) => {
