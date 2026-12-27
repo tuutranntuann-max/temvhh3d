@@ -1,7 +1,7 @@
 {
-  "name": "Tiên Giới Các - Đọc Truyện & Xem Phim Tu Tiên",
-  "short_name": "Tiên Giới Các",
-  "description": "Siêu ứng dụng đọc truyện, xem phim hoạt hình 3D 4K tích hợp game 2D Tu Tiên Độ Kiếp & Săn Boss.",
+  "name": "TEMV Truyện & Hoạt Hình 3D",
+  "short_name": "TEMV",
+  "description": "Đọc truyện tranh, truyện chữ tiên hiệp và xem phim hoạt hình 3D Vietsub trên TEMV.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#060714",
