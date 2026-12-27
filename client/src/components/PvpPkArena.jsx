@@ -31,7 +31,7 @@ export default function PvpPkArena({ user, onRefresh, onToast }) {
 
   useEffect(() => {
     pollStatus();
-    const timer = setInterval(pollStatus, 1400);
+    const timer = setInterval(pollStatus, 800);
     return () => clearInterval(timer);
   }, []);
 
@@ -110,13 +110,13 @@ export default function PvpPkArena({ user, onRefresh, onToast }) {
         </p>
 
         <div className="flex items-center justify-center gap-2 text-xs font-bold text-[#1a4d4c]">
-          <Users className="w-4 h-4" /> Đang trong hàng chờ: {queueCount} đạo hữu
+          <Users className="w-4 h-4" /> Đang chờ ghép: {queueCount} đạo hữu
         </div>
 
         {status === 'queued' ? (
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold">
-              <Loader2 className="w-4 h-4 animate-spin" /> Đang quét tìm đối thủ cùng Online...
+              <Loader2 className="w-4 h-4 animate-spin" /> Đang ghép ngẫu nhiên với người cùng chờ...
             </div>
             <div>
               <button
@@ -134,7 +134,7 @@ export default function PvpPkArena({ user, onRefresh, onToast }) {
             disabled={busy}
             className="px-6 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-sm font-extrabold shadow-lg inline-flex items-center gap-2 cursor-pointer"
           >
-            <Swords className="w-4 h-4" /> Ghép Trận PK Ngay
+            <Swords className="w-4 h-4" /> Sẵn Sàng Ghép Trận PK
           </button>
         )}
       </div>

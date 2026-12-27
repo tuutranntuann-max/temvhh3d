@@ -26,6 +26,7 @@ const { ensureRealmProgress } = require('./data/realmProgression');
 const { isValidMeditationDuration, recordMeditationHeartbeat } = require('./data/meditation');
 const { recordBossDefeat } = require('./data/bossProgression');
 const { parseGeminiCardMove } = require('./data/cardBot');
+const { pickRandomPvpPair } = require('./data/pvpMatchmaking');
 const {
   ensureHerbGarden,
   plantHerb,
@@ -4191,6 +4192,8 @@ app.post('/api/game/herb-garden/brew', requireAuth, (req, res) => {
 // ==================== ONLINE PVP PK MATCHMAKING ====================
 const pvpQueue = [];
 const pvpMatches = new Map();
+const PVP_MATCHMAKING_WINDOW_MS = 1200;
+const PVP_QUEUE_STALE_MS = 30000;
 
 function buildPvpFighter(u) {
   const canCot = u?.thuyMac?.stats?.canCot || 12;
@@ -4214,10 +4217,68 @@ function findUserPvpMatch(userId) {
   return null;
 }
 
+function prunePvpQueue(now = Date.now()) {
+  for (let i = pvpQueue.length - 1; i >= 0; i -= 1) {
+    const ticket = pvpQueue[i];
+    if (now - ticket.lastSeenAt > PVP_QUEUE_STALE_MS || findUserPvpMatch(ticket.userId)) {
+      pvpQueue.splice(i, 1);
+    }
+  }
+}
+
+function createPvpMatch(user1, user2) {
+  const matchId = `pvp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const match = {
+    id: matchId,
+    players: [buildPvpFighter(user1), buildPvpFighter(user2)],
+    turnUserId: user1.id,
+    winnerId: null,
+    lastLog: `⚔️ ${user1.displayName || user1.username} chạm trán ${user2.displayName || user2.username} trên Luận Kiếm Đài!`,
+    updatedAt: Date.now()
+  };
+  pvpMatches.set(matchId, match);
+  return match;
+}
+
+function runPvpMatchmaking() {
+  const now = Date.now();
+  prunePvpQueue(now);
+  const db = loadDb();
+  let pair = pickRandomPvpPair(pvpQueue, now, PVP_MATCHMAKING_WINDOW_MS);
+
+  while (pair) {
+    const [ticket1, ticket2] = pair;
+    const pairUserIds = new Set([ticket1.userId, ticket2.userId]);
+    for (let i = pvpQueue.length - 1; i >= 0; i -= 1) {
+      if (pairUserIds.has(pvpQueue[i].userId)) pvpQueue.splice(i, 1);
+    }
+
+    const user1 = db.users.find((user) => user.id === ticket1.userId);
+    const user2 = db.users.find((user) => user.id === ticket2.userId);
+    if (user1 && user2 && user1.id !== user2.id) {
+      createPvpMatch(user1, user2);
+    }
+
+    pair = pickRandomPvpPair(pvpQueue, now, PVP_MATCHMAKING_WINDOW_MS);
+  }
+}
+
+setInterval(() => {
+  try {
+    runPvpMatchmaking();
+  } catch (error) {
+    console.error('PvP matchmaking failed:', error);
+  }
+}, 500);
+
 app.get('/api/game/pvp/status', requireAuth, (req, res) => {
+  const now = Date.now();
+  prunePvpQueue(now);
   const match = findUserPvpMatch(req.user.id);
   if (match) return res.json({ state: 'matched', match, queueCount: pvpQueue.length });
-  const queued = pvpQueue.some((q) => q.userId === req.user.id);
+  const ticket = pvpQueue.find((q) => q.userId === req.user.id);
+  const queued = Boolean(ticket);
+  if (ticket) ticket.lastSeenAt = now;
   return res.json({ state: queued ? 'queued' : 'idle', match: null, queueCount: pvpQueue.length });
 });
 
@@ -4225,33 +4286,18 @@ app.post('/api/game/pvp/queue', requireAuth, (req, res) => {
   const existing = findUserPvpMatch(req.user.id);
   if (existing) return res.json({ state: 'matched', match: existing, message: 'Đang trong trận PK!' });
 
-  if (!pvpQueue.some((q) => q.userId === req.user.id)) {
-    pvpQueue.push({ userId: req.user.id, joinedAt: Date.now() });
+  const now = Date.now();
+  const ticket = pvpQueue.find((q) => q.userId === req.user.id);
+  if (ticket) {
+    ticket.lastSeenAt = now;
+  } else {
+    pvpQueue.push({ userId: req.user.id, joinedAt: now, lastSeenAt: now });
   }
-
-  if (pvpQueue.length >= 2) {
-    const q1 = pvpQueue.shift();
-    const q2 = pvpQueue.shift();
-    const u1 = db.users.find((u) => u.id === q1.userId);
-    const u2 = db.users.find((u) => u.id === q2.userId);
-    if (u1 && u2 && u1.id !== u2.id) {
-      const matchId = `pvp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const match = {
-        id: matchId,
-        players: [buildPvpFighter(u1), buildPvpFighter(u2)],
-        turnUserId: u1.id,
-        winnerId: null,
-        lastLog: `⚔️ ${u1.displayName || u1.username} chạm trán ${u2.displayName || u2.username} trên Luận Kiếm Đài!`,
-        updatedAt: Date.now()
-      };
-      pvpMatches.set(matchId, match);
-      return res.json({ state: 'matched', match, message: '⚔️ Đã tìm thấy đối thủ! Khai chiến!' });
-    }
-  }
-  return res.json({ state: 'queued', match: null, queueCount: pvpQueue.length, message: '⏳ Đã vào hàng chờ PK, đang tìm đạo hữu online...' });
+  return res.json({ state: 'queued', match: null, queueCount: pvpQueue.length, message: '⏳ Đã vào hàng chờ PK, đang ghép ngẫu nhiên với đạo hữu cùng tìm trận...' });
 });
 
 app.post('/api/game/pvp/leave', requireAuth, (req, res) => {
+  prunePvpQueue();
   const idx = pvpQueue.findIndex((q) => q.userId === req.user.id);
   if (idx >= 0) pvpQueue.splice(idx, 1);
   const match = findUserPvpMatch(req.user.id);
