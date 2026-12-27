@@ -150,7 +150,8 @@ export default function TuLuyenPage() {
   // Fetch sect members whenever viewing Tông Môn
   useEffect(() => {
     if (activeView !== 'tong_mon') return;
-    const targetIds = sects.map((s) => s.id);
+    const sectList = gameConfig?.sects || [];
+    const targetIds = sectList.map((s) => s.id);
     if (targetIds.length === 0) return;
     targetIds.forEach((sid) => {
       apiFetch(`/api/game/thuymac/sect/members/${sid}`)
@@ -159,7 +160,7 @@ export default function TuLuyenPage() {
         })
         .catch(() => {});
     });
-  }, [activeView, sects.length, user?.thuyMac?.sectId]);
+  }, [activeView, gameConfig?.sects?.length, user?.thuyMac?.sectId]);
 
   // Persist joined Sect locally & auto-restore if Render free tier restarted between sessions
   useEffect(() => {
